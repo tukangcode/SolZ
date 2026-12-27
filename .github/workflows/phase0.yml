@@ -1,0 +1,61 @@
+name: SolZ Phase 0
+on:
+  push:
+    branches: [main, experiment/phase-0]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: "3.8.2"
+            sha256: "6a09e5e054b606f03d1705cfca4ddab90cb2417c9effeb8382acb6066843e1fa"
+          - version: "4.0.0"
+            sha256: "9659a98a86a29057a8e2d806e48985b580135eade07eec2c3da1f0c59eaeb1fe"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: tukangcode/ZIMS
+          ref: 7b79f393cd9835fae56d73765b0b0ea5fd6b6c55
+          path: .zims
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build and verify with Luna
+        run: |
+          python -m pip install -r requirements.txt playwright
+          python build.py --zims .zims
+          cd dist && sha256sum solz-phase0.zim > SHA256SUMS.txt
+      - name: Fetch official Kiwix Serve and check digest
+        env:
+          VERSION: ${{ matrix.version }}
+          SHA: ${{ matrix.sha256 }}
+        run: |
+          name="kiwix-tools_linux-x86_64-musl-$VERSION"
+          curl --retry 3 -fsSL "https://download.kiwix.org/release/kiwix-tools/$name.tar.gz" -o "$RUNNER_TEMP/tools.tar.gz"
+          cd "$RUNNER_TEMP"
+          echo "$SHA  tools.tar.gz" | sha256sum -c -
+          tar -xzf tools.tar.gz "$name/kiwix-serve"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      - name: Play from the archive on desktop and touch profiles
+        run: |
+          kiwix-serve --version
+          python tests/smoke.py --chrome "$(command -v google-chrome)"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: SolZ-Phase0-Kiwix-${{ matrix.version }}
+          path: dist/
+          if-no-files-found: error

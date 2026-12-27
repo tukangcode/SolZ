@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SolZ · Sun Circuit</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+<main>
+  <header><b><i></i>SolZ</b><span>LAB &nbsp;/&nbsp; 00</span></header>
+  <section>
+    <div class="intro">
+      <small id="stage">ORBIT 01 / 03</small>
+      <h1>Sun <br>Circuit<span>.</span></h1>
+      <p>Nyalakan sembilan matahari. Ketuk satu petak untuk membalik cahayanya dan tetangga di atas, bawah, kiri, dan kanan.</p>
+      <div class="scores"><div>LANGKAH <strong id="moves">00</strong></div><div>TERBAIK <strong id="best">–</strong></div></div>
+    </div>
+    <div class="console">
+      <div id="board" role="group" aria-label="Papan permainan"></div>
+      <div class="actions">
+        <button id="reset" disabled>Ulangi</button>
+        <button id="hint" disabled>Petunjuk</button>
+        <button id="next" hidden>Orbit berikutnya →</button>
+      </div>
+      <div id="message" role="status">Memuat permainan…</div>
+    </div>
+  </section>
+  <noscript>Aktifkan JavaScript di browser untuk memainkan Sun Circuit.</noscript>
+  <footer>
+    <h2>UJI BROWSER</h2>
+    <ul>
+      <li id="js">JavaScript</li><li id="wasm">WebAssembly</li><li id="worker">Worker</li>
+      <li id="storage">Simpan lokal</li><li id="db">IndexedDB</li><li id="audio">Audio</li>
+    </ul>
+    <p id="detail">Indikator abu-abu menunggu pengujian. Audio diuji saat petak pertama ditekan.</p>
+  </footer>
+</main>
+</body>
+</html>
