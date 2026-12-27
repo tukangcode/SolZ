@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#372958"/><stop offset=".58" stop-color="#c24e59"/><stop offset="1" stop-color="#ffb555"/></linearGradient>
+ <pattern id="stars" width="192" height="133" patternUnits="userSpaceOnUse"><path fill="#ffebbc" d="M20 25h4v4h-4zM122 13h3v3h-3zM76 80h3v3h-3zM160 61h3v3h-3zM38 56h4v6h6v4h-6v6h-4v-6h-6v-4h6z"/></pattern>
+ <clipPath id="disc"><circle cx="327" cy="173" r="113"/></clipPath>
+</defs>
+<path fill="url(#sky)" d="M0 0h640v320H0z"/><path fill="url(#stars)" d="M0 0h640v198H0z"/>
+<circle fill="#ff9f59" opacity=".19" cx="327" cy="173" r="132"/>
+<path fill="#ffe584" clip-path="url(#disc)" d="M200 50h240v89H200zM200 143h240v13H200zM200 162h240v12H200zM200 182h240v11H200zM200 203h240v8H200zM200 222h240v6H200z"/>
+<path fill="#803953" d="M0 210l85-52 44 27 43-10 96 60 78 13 180-105 34 25 80-40v192H0z"/>
+<path fill="#421f44" d="M0 144l92 49 58 9 117 60 115-9 125-59 55-2 78-36v164H0z"/>
+<path fill="#fa9d53" d="M213 320l60-45 79-16-43-10 70-12-39 11 42 12-80 20-25 40z"/>
+<path fill="#201931" d="M0 211l187 59 66 5-84 45H0zM640 212l-88 25-46 27-118 17 36 39h216z"/>
+<g fill="#201931"><path id="tree" d="M50 105l-16 47h7l-20 39h12l-24 43h36v26h11v-26h35l-24-43h12l-20-39h7z"/><use href="#tree" x="524" y="9"/><use href="#tree" x="569" y="51"/><use href="#tree" x="58" y="80"/></g>
+</svg>

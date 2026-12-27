@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>$title · SolZ</title>
+  <link rel="stylesheet" href="./shelf.css">
+  <script defer src="./shelf.js"></script>
+</head>
+<body>
+  <main>
+    <header><b><i></i>SolZ</b><span>● &nbsp; ARSIP LOKAL</span></header>
+    <section>
+      <div><small>KOLEKSI &nbsp; / &nbsp; $count GAME</small><h1>$title</h1></div>
+      <label hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" placeholder="Cari game" aria-label="Cari game"></label>
+    </section>
+    <ul>$cards</ul>
+    <p role="status" hidden>Game tidak ditemukan. Coba kata lain.</p>
+    <footer>Untuk kembali ke koleksi, gunakan tombol kembali di browser.</footer>
+  </main>
+</body>
+</html>

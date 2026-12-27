@@ -11,16 +11,41 @@ from urllib.request import urlopen
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-ZIM = ROOT / "dist" / "solz-phase0.zim"
 
 
-def play(browser, base, mobile):
+
+def collection(page, label):
+    cards = page.locator(".card")
+    expect(cards).to_have_count(2)
+    expect(page.locator("input")).to_be_visible()
+    page.wait_for_function("Array.from(document.images).every(img => img.naturalWidth > 0)")
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.screenshot(path=ROOT / f"dist/catalog-{label}.png", full_page=True)
+    search = page.locator("input")
+    search.fill("xyz")
+    expect(page.locator("[role=status]")).to_be_visible()
+    search.fill("surut")
+    expect(cards.first).to_be_hidden()
+    cards.last.click()
+    expect(page.locator(".board button")).to_have_count(8)
+    page.locator(".board button").first.click()
+    page.locator(".board button").nth(1).click()
+    expect(page.locator("#status")).to_contain_text("1 langkah")
+    page.locator("#again").click()
+    expect(page.locator("#status")).to_contain_text("0 langkah")
+    page.go_back()
+    page.locator("input").fill("")
+    cards.first.click()
+
+
+def play(browser, base, mobile, zim):
     context = browser.new_context(
         viewport={"width": 390, "height": 844} if mobile else {"width": 1200, "height": 900},
         has_touch=mobile, service_workers="block",
     )
     errors = []
     requests = []
+
     def local_only(route):
         url = route.request.url
         if url.startswith(base + "/"):
@@ -32,12 +57,25 @@ def play(browser, base, mobile):
 
     context.route("**/*", local_only)
     page = context.new_page()
-    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    def browser_error(error):
+        # Kiwix polls its toolbar every 250 ms even between iframe documents.
+        # Distinguish its transient scroll read from errors inside the archive.
+        stack = error.stack or ""
+        if ("scrollTop" in str(error) and "updateToolbarVisibilityState" in stack
+                and base + "/skin/viewer.js" in stack):
+            print("Kiwix toolbar warning during navigation:", stack)
+        else:
+            errors.append(stack or str(error))
+
+    page.on("pageerror", browser_error)
     page.on("console", lambda msg: print(msg.text) if msg.type == "error" else None)
     page.set_default_timeout(8000)
     label = "touch" if mobile else "desktop"
     try:
-        page.goto(base + "/content/" + ZIM.stem + "/")
+        page.goto(base + "/content/" + zim.stem + "/")
+        if zim.stem == "solz-phase1":
+            collection(page, label)
         for probe in ["js", "wasm", "worker", "storage", "db"]:
             expect(page.locator("#" + probe)).to_have_attribute("data-status", "lulus")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
@@ -69,8 +107,10 @@ def play(browser, base, mobile):
         expect(page.locator("#best")).to_have_text("03")
         expect(page.locator("#moves")).to_have_text("00")
         # Also check the iframe route used by the Kiwix library.
-        page.goto(base + "/viewer#" + ZIM.stem + "/index.html")
+        page.goto(base + "/viewer#" + zim.stem + "/index.html")
         viewer = page.frame_locator("#content_iframe")
+        if zim.stem == "solz-phase1":
+            viewer.locator(".card").first.click()
         expect(viewer.locator("#best")).to_have_text("03")
         expect(viewer.locator("#worker")).to_have_attribute("data-status", "lulus")
         expect(viewer.locator("#wasm")).to_have_attribute("data-status", "lulus")
@@ -90,19 +130,21 @@ def play(browser, base, mobile):
 
 
 def run(args):
-    digest = hashlib.sha256(ZIM.read_bytes()).hexdigest()
+    zim = ROOT / "dist" / ("solz-phase1.zim" if args.collection else "solz-phase0.zim")
+    wasm = "/games/g001/flip.wasm" if args.collection else "/flip.wasm"
+    digest = hashlib.sha256(zim.read_bytes()).hexdigest()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     base = f"http://127.0.0.1:{port}"
-    command = [args.kiwix, "--address=" + args.address, f"--port={port}", str(ZIM)]
-    server = subprocess.Popen(command, cwd=ZIM.parent)
+    command = [args.kiwix, "--address=" + args.address, f"--port={port}", str(zim)]
+    server = subprocess.Popen(command, cwd=zim.parent)
     try:
         for _ in range(80):
             if server.poll() is not None:
                 raise RuntimeError("kiwix-serve exited before startup")
             try:
-                with urlopen(base + "/content/" + ZIM.stem + "/flip.wasm", timeout=2) as response:
+                with urlopen(base + "/content/" + zim.stem + wasm, timeout=2) as response:
                     assert response.headers.get_content_type() == "application/wasm"
                 break
             except OSError:
@@ -113,14 +155,14 @@ def run(args):
             browser = p.chromium.launch(executable_path=args.chrome)
             try:
                 for mobile in (False, True):
-                    play(browser, base, mobile)
+                    play(browser, base, mobile, zim)
                 result = {"browser": browser.version, "sha256": digest, "profiles": ["desktop", "touch"]}
             finally:
                 browser.close()
     finally:
         server.terminate()
         server.wait(timeout=10)
-    assert digest == hashlib.sha256(ZIM.read_bytes()).hexdigest()
+    assert digest == hashlib.sha256(zim.read_bytes()).hexdigest()
     print(json.dumps(result))
 
 
@@ -130,4 +172,5 @@ if __name__ == "__main__":
     parser.add_argument("--chrome", help="Path to a Chromium-based browser")
     parser.add_argument("--address", default="127.0.0.1", choices=["127.0.0.1", "ipv4"],
                         help="Use ipv4 only in an isolated test container without interface enumeration")
+    parser.add_argument("--collection", action="store_true")
     run(parser.parse_args())

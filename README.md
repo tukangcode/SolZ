@@ -1,32 +1,22 @@
-# SolZ · Sun Circuit
+# SolZ · HTML5 Game Packager
 
-SolZ is an independent experiment in playable offline ZIM archives. Phase 0 packages **Sun Circuit**, an original three-level puzzle, using the Luna writer from [ZIMS](https://github.com/tukangcode/ZIMS/tree/7b79f393cd9835fae56d73765b0b0ea5fd6b6c55). The game runs in a browser. Kiwix Serve only needs the ZIM.
+SolZ turns one or more **trusted, self-contained HTML5 exports** into a playable offline ZIM. The searchable Indonesian catalog links to each game's own HTML entry point. Each game has its own path under `games/`. The packager uses [Luna from ZIMS](https://github.com/tukangcode/ZIMS/tree/7b79f393cd9835fae56d73765b0b0ea5fd6b6c55) without changing that checkout.
 
-## Mainkan secara offline
+## Mainkan demo
 
-1. Unduh paket dari [GitHub Actions](https://github.com/tukangcode/SolZ/actions/workflows/phase0.yml) dan ekstrak ZIP. Biarkan nama `solz-phase0.zim` tetap sama.
-2. Dari folder hasil ekstraksi, jalankan `kiwix-serve --address=127.0.0.1 --port=8080 solz-phase0.zim`. Gunakan [Kiwix Tools](https://kiwix.org/en/applications/) yang terpasang di komputer.
-3. Buka [Sun Circuit](http://127.0.0.1:8080/content/solz-phase0/) di browser modern atau pilih SolZ di katalog Kiwix. Koneksi internet sudah bisa dimatikan.
-4. Nyalakan sembilan matahari. Satu ketukan membalik petak beserta tetangga atas, bawah, kiri, dan kanan. Gunakan **Petunjuk** bila perlu. Keyboard juga bisa dipakai dengan Tab dan Enter.
+Unduh paket dari [GitHub Actions](https://github.com/tukangcode/SolZ/actions/workflows/phase0.yml), ekstrak ZIP dan gunakan **solz-phase1.zim**. Orbit Arcade berisi dua game orisinal. Sun Circuit menguji WebAssembly, audio, worker dan penyimpanan lokal. Pasang Surut memakai modul JavaScript dari ZIP dengan folder pembungkus.
 
-Progres dan rekor tersimpan di profil browser sesuai alamat server dan port. Gunakan kembali alamat yang sama. Menghapus data situs juga menghapus progres. Indikator audio baru aktif setelah interaksi pertama.
+Jalankan [Kiwix Serve](https://kiwix.org/en/applications/) dari folder berisi ZIM.
 
-## What Phase 0 checks
+```sh
+kiwix-serve --address=127.0.0.1 --port=8080 solz-phase1.zim
+```
 
-| Capability | Evidence |
-| --- | --- |
-| Luna packaging | Verify the checksum, landing page, MIME types and bytes of all five assets before publishing. |
-| JavaScript and input | Play three solvable boards with keyboard, pointer and simulated touch. |
-| WebAssembly | Load a tiny XOR function using streaming compilation and serve it as `application/wasm`. A JS fallback keeps the game playable but fails the WASM check. |
-| Web Worker | Find a shortest solution in a separate worker and highlight one move at a time. |
-| Web Audio | Start a short synthesized effect on user input and observe completion. This does not verify speaker output. |
-| Storage | Reload an unfinished board from localStorage and recover best scores from IndexedDB. The ZIM stays unchanged. |
+Buka [Orbit Arcade](http://127.0.0.1:8080/content/solz-phase1/) di browser, cari judul, lalu pilih sampul. Gunakan tombol kembali untuk kembali ke koleksi. Tidak perlu internet saat bermain. Simpanan game bergantung pada profil browser, alamat server dan port. File ZIM tidak diubah.
 
-CI runs the same ZIM tests on Kiwix Serve 3.8.2 and 4.0.0. It exercises the direct content URL and the Kiwix viewer iframe, blocks external browser requests and checks the ZIM digest after play. Each successful job provides an archive, checksum and screenshots.
+## Package your games
 
-## Reproduce from source
-
-Use Python 3.12 and a trusted checkout of ZIMS alongside SolZ. Setup requires network access. Once dependencies are installed, the build and game use local files.
+Use Python 3.12. Run these commands from the SolZ checkout. Setup needs a connection. The packager does not download or execute game code.
 
 ```sh
 git clone https://github.com/tukangcode/ZIMS.git ../ZIMS-solz
@@ -34,19 +24,50 @@ git -C ../ZIMS-solz checkout --detach 7b79f393cd9835fae56d73765b0b0ea5fd6b6c55
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
-python build.py --zims ../ZIMS-solz
+python solz.py check examples/tide --strict
+python solz.py pack examples/tide --zims ../ZIMS-solz -o dist/tide.zim
+python examples/demo.py --zims ../ZIMS-solz
 ```
 
-Run the integration tests with `kiwix-serve` on PATH.
+On Windows activate with `.venv\Scripts\activate.bat` in CMD. An existing trusted ZIMS checkout can be supplied using `--zims`. The default is `../ZIMS`. The standalone `check` command uses only the Python standard library.
+
+For a collection, give one folder or ZIP per game in catalog order. Use a clean export directory because **all its files** except the root configuration are packaged. Use only content you have permission to distribute.
 
 ```sh
-python -m pip install playwright
-python -m playwright install chromium
-python tests/smoke.py
+python solz.py check "My Game" Another.zip --strict
+python solz.py pack "My Game" Another.zip --title "My Arcade" --zims ../ZIMS-solz -o arcade.zim
 ```
 
-Use `--chrome /path/to/chrome` or `--kiwix /path/to/kiwix-serve` to select local binaries. The builder imports Luna from the given checkout and extends its MIME map only for the duration of the build. It copies a fixed set of assets and generates the WASM module in a temporary directory.
+Each export needs an `index.html` or an optional UTF-8 `solz.json` in its root. One or more enclosing folders are unwrapped when they are the sole entry. Keep the config alongside the outermost files of the export. Use forward slashes for paths. Example from [Pasang Surut](examples/tide/solz.json)
 
-## Limits
+```json
+{
+  "title": "Pasang Surut",
+  "description": "Cocokkan empat pasang simbol laut.",
+  "entry": "play/start.html",
+  "cover": "cover.svg"
+}
+```
 
-This is a compatibility probe for a trusted, self-contained game. No general game importer, emulators, ROMs or BIOS files are bundled. A dedicated origin is recommended because browser storage is shared across pages of the same origin. Native Kiwix apps, physical phones, large assets, WASM threads, Unity WebGL and emulator compatibility need separate tests.
+The title falls back to the HTML title, then the source name. Without cover art the catalog generates a numbered tile. The archive includes a `manifest.json` inventory with title, entry path, optional cover, description, file count and byte size per game.
+
+### Checks and limits
+
+- `check` stages temporary copies, validates input paths and checks common relative HTML, CSS and literal JavaScript references. `--strict` rejects warnings about missing assets, external or root-relative paths and text files over 4 MiB skipped by the scanner. It is a heuristic. Dynamic loads, inline styles and scripts, base URLs and server APIs still need browser testing. SolZ never rewrites dependencies.
+- Keep the output outside source folders. Budget space for expanded exports and the full new ZIM. The default refuses to overwrite an existing archive. `--force` replaces it after verifying its checksum, landing page, MIME types, sizes and content in 1 MiB chunks. The demo command regenerates its own fixed output.
+- Limits per game are 20,000 files and 2 GiB uncompressed. Links, encrypted ZIPs, hidden files, nonportable paths and case-insensitive file collisions are rejected. The pinned Luna writer skips names starting with `_`, folders named `raw`, and files ending in `.sqlite`, `.db` or `.tmp`. SolZ rejects those exports instead of silently dropping assets.
+- Run only trusted games. Kiwix serves scripts under a shared browser origin. Path separation prevents filename clashes but does not isolate scripts or browser storage. Use distinct storage keys and a dedicated browser profile. A game can still make network requests if allowed by the browser.
+- This phase covers static web builds. It does not convert native executables, emulate consoles, supply game servers or configure special headers for threaded WASM and compressed Unity builds.
+
+## Verification
+
+With Kiwix Serve on PATH, run the following to repeat the automated checks.
+
+```sh
+SOLZ_ZIMS=../ZIMS-solz python tests/test_pack.py -v
+python -m pip install playwright
+python -m playwright install chromium
+python tests/smoke.py --collection
+```
+
+The [workflow](.github/workflows/phase0.yml) checks both the [Phase 0 probe](PHASE0.md) and Phase 1 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, both games, saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. An intermittent Kiwix toolbar scroll read between iframe loads is logged separately. Native Kiwix apps and physical mobile hardware need separate validation.
