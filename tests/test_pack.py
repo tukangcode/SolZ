@@ -1,3 +1,4 @@
+from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
@@ -139,6 +140,14 @@ class Pack(unittest.TestCase):
         self.assertEqual(read("games/g002/game.nes"), nes())
         self.assertEqual(read("games/g003/game.nes"), nes())
         self.assertIn(b"&lt;Ship&gt;", read("games/g003/index.html"))
+        # Retitling, moving and repacking a game must preserve its save identity.
+        for folder in ("g002", "g003"):
+            wrapper = read(f"games/{folder}/index.html")
+            self.assertIn(f'data-digest="{sha256(nes()).hexdigest()}"'.encode(), wrapper)
+            self.assertIn(b'data-engine="4.2.3"', wrapper)
+            for script in ("saves.js", "player.js", "library.js"):
+                self.assertIn(f'../../retro/{script}'.encode(), wrapper)
+                self.assertEqual(read("retro/" + script), (ROOT / "retro" / script).read_bytes())
         self.assertEqual(raw.read_bytes(), nes())
         self.assertTrue(a.has_entry_by_path("retro/cores/fceumm-legacy-wasm.data"))
         for path in ("gambatte-legacy-wasm.data", "fceumm-thread-wasm.data"):

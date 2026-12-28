@@ -1,21 +1,106 @@
 "use strict";
-const start = document.querySelector("#start");
-const pause = document.querySelector("#pause");
-const statusText = document.querySelector("[role=status]");
+const byId = id => document.getElementById(id);
+const start = byId("start");
+const pause = byId("pause");
+const statusText = byId("status");
+const dialog = byId("saves");
 const data = new URL("../../retro/", document.baseURI);
+const saves = new SolZStore(document.body.dataset);
 const active = new Map();
 const timers = new Map();
-const buttons = [...document.querySelectorAll("[data-id]")];
+const buttons = [...document.querySelectorAll("button[data-id]")];
 const keys = {KeyZ:0, KeyX:8, ShiftLeft:2, ShiftRight:2, Enter:3,
   ArrowUp:4, ArrowDown:5, ArrowLeft:6, ArrowRight:7};
-let player, ready = false;
+let player, ready = false, engaged = false, stateSize = 0, interval;
+
+function note(text) {
+  byId("note").textContent = text;
+}
+
+// Volume belongs to the reader, not the ROM or an imported snapshot.
+const volume = byId("volume");
+const mute = byId("mute");
+let muted = false;
+try {
+  const prefs = JSON.parse(localStorage.getItem("solz:sound"));
+  if (Number.isInteger(prefs?.volume) && prefs.volume > 0 && prefs.volume <= 100) {
+    volume.value = prefs.volume;
+    muted = prefs.muted === true;
+  }
+} catch { /* No persistent settings on this reader. */ }
+
+function audioContext() {
+  return player?.Module?.AL?.currentCtx?.audioCtx;
+}
+
+function unlockAudio() {
+  const ctx = audioContext();
+  if (ctx && ctx.state !== "running" && !muted)
+    ctx.resume().catch(() => note("Audio tertunda. Ketuk Tes audio."));
+}
+
+function updateSound(remember = false) {
+  const level = muted ? 0 : Number(volume.value);
+  mute.setAttribute("aria-pressed", String(muted));
+  mute.setAttribute("aria-label", muted ? "Aktifkan suara" : "Bisukan suara");
+  byId("level").textContent = level + "%";
+  if (ready) {
+    player.volume = Number(volume.value) / 100;
+    player.setVolume(level / 100);
+    unlockAudio();
+  }
+  if (remember) {
+    try {
+      localStorage.setItem("solz:sound", JSON.stringify({volume:Number(volume.value) || 60, muted}));
+    } catch { /* The control works for this session. */ }
+  }
+}
+
+mute.onclick = () => {
+  muted = !muted;
+  if (!Number(volume.value)) volume.value = 60;
+  updateSound(true);
+};
+volume.oninput = () => {
+  muted = !Number(volume.value);
+  updateSound(true);
+};
+byId("test").onclick = async () => {
+  if (muted) return note("Suara dibisukan. Naikkan volume untuk tes.");
+  let timer;
+  try {
+    const ctx = audioContext();
+    if (!ctx) throw Error();
+    await Promise.race([ctx.resume(), new Promise((_, reject) => {
+      timer = setTimeout(reject, 2000);
+    })]);
+    if (ctx.state !== "running") throw Error();
+    // A short diagnostic chirp through the emulator's own Web Audio context.
+    const gain = ctx.createGain(), osc = ctx.createOscillator();
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(Number(volume.value) * .001, now + .01);
+    gain.gain.exponentialRampToValueAtTime(.00001, now + .16);
+    osc.frequency.setValueAtTime(680, now);
+    osc.frequency.linearRampToValueAtTime(880, now + .1);
+    osc.connect(gain).connect(ctx.destination);
+    osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+    osc.start(now);
+    osc.stop(now + .17);
+    note("Tes audio terkirim. Periksa volume media jika senyap.");
+  } catch { note("Audio belum aktif. Coba lagi atau buka di Chrome lewat Kiwix Serve."); }
+  finally { clearTimeout(timer); }
+};
+updateSound();
 
 function signal(id, down) {
   player.gameManager.simulateInput(0, id, down ? 1 : 0);
   buttons.find(b => Number(b.dataset.id) === id).classList.toggle("down", down);
 }
 function begin(source, id) {
-  if (!ready || player.paused || active.has(source)) return;
+  if (!ready || player.paused || dialog.open || active.has(source)) return;
+  unlockAudio();
+  engaged = true;
   if (timers.has(id)) {
     clearTimeout(timers.get(id));
     timers.delete(id);
@@ -51,8 +136,16 @@ for (const b of buttons) {
   b.onlostpointercapture = e => end(e.pointerId);
   b.oncontextmenu = e => e.preventDefault();
 }
-for (const type of ["pointerup","pointercancel"]) window.addEventListener(type, e => end(e.pointerId));
+for (const type of ["pointerup","pointercancel"]) window.addEventListener(type, e => {
+  // Touch browsers may only grant user activation on release.
+  if (type === "pointerup" && active.has(e.pointerId)) unlockAudio();
+  end(e.pointerId);
+});
 for (const type of ["keydown","keyup"]) window.addEventListener(type, e => {
+  if (dialog.open || e.target === volume) {
+    e.stopImmediatePropagation();
+    return;
+  }
   if (!ready || !(e.code in keys)) return;
   if (type === "keydown" && (e.metaKey || e.ctrlKey || e.altKey)) return;
   e.preventDefault();
@@ -60,26 +153,87 @@ for (const type of ["keydown","keyup"]) window.addEventListener(type, e => {
   if (type === "keydown") begin(e.code, keys[e.code]); else end(e.code);
 }, true);
 window.addEventListener("blur", release);
-pause.onclick = () => {
-  release();
-  if (player.paused) player.play(); else player.pause();
-  pause.textContent = player.paused ? "Lanjut" : "Jeda";
-  statusText.textContent = player.paused ? "Permainan dijeda" : "Siap";
-};
-document.addEventListener("visibilitychange", () => {
-  if (ready && document.hidden && !player.paused) pause.click();
-});
-document.querySelector("#reset").onclick = () => location.reload();
 
-function fail() {
-  statusText.textContent = "Gagal memuat. Coba Kiwix Serve di Chrome dengan WebGL aktif.";
-  start.hidden = true;
+function setPaused(value) {
+  if (!ready) return;
+  release();
+  if (value) player.pause();
+  else {
+    unlockAudio();
+    player.play();
+  }
+  statusText.textContent = value ? "Dijeda" : "Siap";
+  pause.textContent = value ? "Lanjut" : "Jeda";
+  byId("resume").hidden = !value;
 }
-start.onclick = async () => {
+
+function snapshot() {
+  if (!ready || !stateSize) throw Error("Snapshot belum tersedia.");
+  const bytes = player.gameManager.getState();
+  if (bytes.length !== stateSize) throw Error("Ukuran snapshot berubah.");
+  return bytes;
+}
+
+function restore(bytes) {
+  SolZStore.validate(bytes);
+  if (bytes.length !== stateSize) throw Error("Ukuran simpanan tidak cocok dengan kartrid.");
+  release();
+  player.gameManager.loadState(bytes);
+  engaged = false;
+  setPaused(false);
+  updateSound();
+}
+
+async function checkpoint(urgent = false) {
+  // Opening the game to look around must not replace a previous autosave.
+  if (!ready || !engaged || !stateSize) return true;
+  try {
+    const persisted = await saves.write(0, snapshot(), urgent);
+    if (!persisted) note("Simpanan sementara. Ekspor sebelum keluar.");
+    else if (!player.paused) statusText.textContent = "Tersimpan " + clock(saves.slots[0].time);
+    return persisted;
+  } catch (error) {
+    note(error.message);
+    return false;
+  }
+}
+
+pause.onclick = () => {
+  setPaused(!player.paused);
+  if (player.paused) checkpoint();
+};
+byId("resume").onclick = () => setPaused(false);
+function background() {
+  if (!ready) return;
+  setPaused(true);
+  checkpoint(true);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) background();
+});
+window.addEventListener("pagehide", background);
+
+function fail(error) {
+  clearInterval(interval);
+  ready = false;
+  byId("launch").hidden = true;
+  byId("retry").hidden = false;
+  pause.hidden = true;
+  byId("library").disabled = false;
+  statusText.textContent = "Gagal memuat";
+  note("Coba Kiwix Serve di Chrome dengan WebGL aktif.");
+  console.error(error);
+}
+byId("retry").onclick = () => location.reload();
+
+async function launch(bytes) {
   start.disabled = true;
+  byId("new").hidden = true;
+  byId("library").disabled = true;
+  byId("last").textContent = "Membaca kartrid dari ZIM";
   start.textContent = "Memuat…";
-  statusText.textContent = "Membaca kartrid dari ZIM";
-  const timeout = setTimeout(fail, 30000);
+  statusText.textContent = "Memuat…";
+  const timeout = setTimeout(() => fail(Error("Emulator timeout")), 30000);
   try {
     for (const name of ["emulator","nipplejs","shaders","storage","gamepad","GameManager","compression"]) {
       await new Promise((resolve,reject) => {
@@ -90,39 +244,82 @@ start.onclick = async () => {
         document.head.append(script);
       });
     }
-    // Respect the device screen timeout, including inside the Kiwix viewer.
+    // EmulatorJS 4.2.3 integration. Respect the screen timeout and give the
+    // emulated mixer a little extra headroom on phones.
     window.EJS_GameManager = class extends window.EJS_GameManager {
       getRetroArchCfg() {
-        return super.getRetroArchCfg() + 'suspend_screensaver_enable = "false"\n';
+        return super.getRetroArchCfg().replace("audio_latency = 64", "audio_latency = 96")
+          + 'suspend_screensaver_enable = "false"\n';
+      }
+      mountFileSystems() {
+        if (saves.db) return super.mountFileSystems();
+        this.mkdir("/data");
+        this.mkdir("/data/saves");
+        // GameManager unmounts this path on exit even without IndexedDB.
+        this.FS.mount(this.FS.filesystems.MEMFS, {}, "/data/saves");
       }
     };
-    // Prevent the upstream localhost update check and CDN fallback.
+    const {core, rom, digest} = document.body.dataset;
     class Offline extends window.EmulatorJS {
       checkForUpdates() {}
+      // Settings and snapshots are managed by SolZ, including on readers
+      // where even accessing the localStorage property throws.
+      preGetSetting() { return null; }
+      getCoreSettings() { return ""; }
+      saveSettings() {}
+      loadSettings() {}
+      saveInBrowserSupported() { return false; }
+      getBaseFileName(force) {
+        // RetroArch derives its native .srm filename from this basename.
+        return force ? digest + rom.slice(rom.lastIndexOf(".")) : super.getBaseFileName(force);
+      }
       downloadFile(path, ...args) {
         if (typeof path === "string" && new URL(path, data).origin !== location.origin)
           return Promise.resolve(-1);
         return super.downloadFile(path, ...args);
       }
     }
-    const {core, rom} = document.body.dataset;
     player = new Offline("#game", {
       dataPath:data.href, system:core, gameUrl:new URL(rom, document.baseURI).href,
       gameName:document.querySelector("h1").textContent, startOnLoad:true,
+      volume:muted ? 0 : Number(volume.value) / 100,
       forceLegacyCores:true, threads:false, disableDatabases:true, disableLocalStorage:true,
       shaders:{}, defaultControllers:{0:{},1:{},2:{},3:{}}
     });
+    // GameManager registers its exit handler later and resets the cartridge
+    // before pagehide. Save now and never snapshot the reset machine.
+    player.on("exit", () => {
+      background();
+      ready = false;
+      clearInterval(interval);
+    });
     player.on("start", () => {
       clearTimeout(timeout);
+      byId("launch").hidden = true;
+      byId("retry").hidden = true;
       ready = true;
-      start.hidden = true;
+      pause.hidden = false;
       pause.disabled = false;
+      byId("library").disabled = false;
+      byId("test").disabled = false;
       statusText.textContent = "Siap";
-      if (document.hidden) pause.click();
+      updateSound();
+      try {
+        if (!player.gameManager.supportsStates()) throw Error();
+        const sample = player.gameManager.getState();
+        SolZStore.validate(sample);
+        stateSize = sample.length;
+        if (bytes) restore(bytes);
+        interval = setInterval(() => {
+          if (!player.paused && !document.hidden) checkpoint();
+        }, 30000);
+      } catch {
+        note(bytes ? "Gagal memuat simpanan. File asli tetap ada." : "Snapshot tidak tersedia untuk game ini.");
+      }
+      if (document.hidden) background();
     });
   } catch (error) {
     clearTimeout(timeout);
-    fail();
-    console.error(error);
+    fail(error);
   }
-};
+}

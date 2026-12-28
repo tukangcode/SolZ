@@ -89,7 +89,7 @@ def play(browser, base, mobile, zim):
     label = "touch" if mobile else "desktop"
     try:
         page.goto(base + "/content/" + zim.stem + "/")
-        if zim.stem == "solz-phase4":
+        if zim.stem == "solz-phase4-1":
             from retro_play import retro_play
             retro_play(page, base, zim, mobile, requests)
             verify_browser()
@@ -173,7 +173,7 @@ def run(args):
         zim = ROOT / "dist/solz-phase3-input.zim"
         wasm = "/dos/wdosbox.wasm"
     if args.retro:
-        zim = ROOT / "dist/solz-phase4.zim"
+        zim = ROOT / "dist/solz-phase4-1.zim"
         wasm = "/games/g003/flip.wasm"
     with zim.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()

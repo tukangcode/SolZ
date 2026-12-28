@@ -57,9 +57,9 @@ def demo(zims, flash=False, dos=False, retro=False):
         if retro:
             from cartridges import export
             games[:0] = export(Path(temp))
-            output = "solz-all.zim" if flash or dos else "solz-phase4.zim"
+            output = "solz-all.zim" if flash or dos else "solz-phase4-1.zim"
         subprocess.run([sys.executable, ROOT / "solz.py", "pack", *games,
-                        "--zims", zims, "--title", "Orbit Arcade", "--strict", "--force",
+                        "--zims", zims, "--title", "Orbit Arcade 4.1" if retro else "Orbit Arcade", "--strict", "--force",
                         "-o", ROOT / "dist" / output], check=True)
 
 

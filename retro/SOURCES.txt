@@ -1,5 +1,5 @@
-SolZ Phase 4 • offline console player
-https://github.com/tukangcode/SolZ/tree/experiment/phase-4
+SolZ Phase 4.1 • offline console player
+https://github.com/tukangcode/SolZ/tree/experiment/phase-4.1
 Original cartridge generators in examples/cartridges.py. No console BIOS included.
 
 EmulatorJS 4.2.3 • frontend, source included under retro/src • GPL-3.txt

@@ -50,13 +50,17 @@ def prepare(root, entry, title, description, cover, target, kind):
     target.mkdir()
     name = f"game.{kind}"
     shutil.copyfile(root / entry, target / name)
+    with (target / name).open("rb") as rom:
+        digest = sha256()
+        for chunk in iter(lambda: rom.read(65536), b""):
+            digest.update(chunk)
     if cover:
         image = "cover" + Path(cover).suffix.lower()
         shutil.copyfile(root / cover, target / image)
         cover = image
     page = Template((ROOT / "retro/player.html").read_text("utf8")).substitute(
         title=escape(title), description=escape(description), kind=kind.upper(),
-        core=CORES[kind], rom=name)
+        core=CORES[kind], rom=name, digest=digest.hexdigest(), engine=VERSION)
     (target / "index.html").write_text(page, encoding="utf8")
     return cover
 
@@ -77,7 +81,7 @@ def install(web, kinds):
     (dest / "cores/reports").mkdir(parents=True)
     (dest / "compression").mkdir()
     (dest / "src").mkdir()
-    for name in ("player.js", "player.css", "SOURCES.txt"):
+    for name in ("player.js", "saves.js", "library.js", "player.css", "SOURCES.txt"):
         shutil.copyfile(ROOT / "retro" / name, dest / name)
     files = ["emulator.css", "compression/extract7z.js"] + [
         f"src/{name}.js" for name in ("emulator", "nipplejs", "shaders", "storage",
