@@ -1,4 +1,39 @@
-# SolZ · Flash & HTML5
+# SolZ · DOS, Flash & HTML5
+
+## Phase 3 · Coba di Android
+
+[Unduh solz-phase3.zim](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase3.zim) · [SHA-256](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase3.zim.sha256) · [Kode sumber js-dos](https://github.com/js-dos/emulators/tree/v8.5.3)
+
+1. Buka arsip di Kiwix. Coba mode pesawat. Periksa apakah tiga sampul tampil tanpa refresh.
+2. Pilih **Kargo Bulan** lalu ketuk **Mainkan**. Tombol arah menggerakkan rover. Dorong peti kuning sampai ke berlian hijau dalam tiga misi.
+3. **Spasi** mengulang misi yang sedang dimainkan. **Enter** memulai lagi setelah menang. **Jeda** menghentikan permainan sementara. **Muat ulang** menghapus sesi DOS.
+4. Kembali ke **Koleksi** dan coba **Sun Circuit** serta **Pasang Surut**. Demo Flash tetap tersedia di Phase 2.
+
+Kargo Bulan adalah [game DOS orisinal](examples/kargo.s) yang berjalan lewat DOSBox dari js-dos. Seluruh berkas untuk bermain tersedia di ZIM. Dukungan aplikasi Android masih perlu diuji di perangkat asli. Jika layar kosong atau pemuatan gagal, catat versi Kiwix, Android dan pesan yang muncul. Pembanding di Chrome dengan Kiwix Serve pada perangkat yang sama tersedia di [Orbit Arcade](http://127.0.0.1:8080/content/solz-phase3/) setelah menjalankan perintah berikut.
+
+```sh
+kiwix-serve --address=127.0.0.1 --port=8080 solz-phase3.zim
+```
+
+### DOS packaging
+
+Follow the Python and ZIMS setup below. Install the locked runtimes once using npm. Building the demo also needs GNU binutils for x86 with the i386 linker. Packing existing games needs no assembler.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+python examples/demo.py --dos --zims ../ZIMS-solz
+python tests/smoke.py --dos
+python solz.py check GAME.COM puzzle.jsdos --strict
+python solz.py pack GAME.COM puzzle.jsdos examples/tide --zims ../ZIMS-solz -o arcade.zim
+```
+
+- Use a standalone COM, real-mode MZ EXE, or a self-contained .jsdos ZIP with `.jsdos/dosbox.conf` and an [autoexec] section. For games with data files use a folder or ZIP. Set `{"entry":"BIN/START.BAT"}` in solz.json to choose a launcher. Generated launch commands require DOS 8.3 names with letters, digits, underscores or hyphens. For custom mounting and CPU settings use a preconfigured .jsdos. Only the contents of that bundle will be mounted.
+- Each bundle is limited to 128 MiB compressed and expanded, and 20,000 entries including configuration. Use small games on phones. The browser loads the entire bundle and DOSBox uses additional memory. The packager never executes a DOS program on the build host. Validation checks structure only. Use trusted games. The DOS page permits JavaScript evaluation for the local js-dos loader.
+- DOS changes are session-only. Keyboard support covers arrows, letters, digits, Enter, Space, Backspace, Escape and left modifiers. Games requiring a mouse, other keys, networking, CD audio or persistent saves may be unsuitable.
+- `python examples/demo.py --dos --flash` builds `dist/solz-mixed.zim` with all three formats. Each emulator is shared across games and loaded only on demand. The Phase 3 download omits Ruffle to keep it small.
+- DOS collections contain the unmodified DOSBox backend from [js-dos emulators 8.5.3](https://github.com/js-dos/emulators/tree/v8.5.3) under GPL v2. See [source and build references](dos/SOURCES.txt) and the license in `dos/LICENSE.txt` inside the ZIM.
+
+## Phase 2 · Flash & HTML5
 
 Phase 2 packages **trusted Flash games and HTML5 exports** in a searchable offline ZIM. The [Luna writer](https://github.com/tukangcode/ZIMS/tree/7b79f393cd9835fae56d73765b0b0ea5fd6b6c55) builds the archive. Flash collections include one self-hosted [Ruffle](https://ruffle.rs/) runtime. Pure HTML5 builds have no Ruffle dependency.
 
@@ -22,7 +57,7 @@ Buka [Orbit Arcade](http://127.0.0.1:8080/content/solz-phase2/). Jika ada masala
 
 ## Flash packaging
 
-Follow the Python and ZIMS setup below. For Flash builds only, install the locked runtime using Node.js and npm once. No network connection is required to build or play after setup.
+Follow the Python and ZIMS setup below. For Flash or DOS builds, install the locked runtime using Node.js and npm once. No network connection is required to build or play after setup.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
@@ -84,7 +119,7 @@ python solz.py check "My Game" Another.zip --strict
 python solz.py pack "My Game" Another.zip --title "My Arcade" --zims ../ZIMS-solz -o arcade.zim
 ```
 
-Each export needs an `index.html` or an optional UTF-8 `solz.json` in its root. One or more enclosing folders are unwrapped when they are the sole entry. Keep the config alongside the outermost files of the export. Use forward slashes for paths. Example from [Pasang Surut](examples/tide/solz.json)
+Each HTML5 export needs an `index.html` or an optional UTF-8 `solz.json` in its root. One or more enclosing folders are unwrapped when they are the sole entry. Keep the config alongside the outermost files of the export. Use forward slashes for paths. Example from [Pasang Surut](examples/tide/solz.json)
 
 ```json
 {
@@ -116,4 +151,4 @@ python -m playwright install chromium
 python tests/smoke.py --collection
 ```
 
-The [workflow](.github/workflows/phase0.yml) checks the [Phase 0 probe](PHASE0.md), Phase 1 and Phase 2 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, both games, saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. An intermittent Kiwix toolbar scroll read between iframe loads is logged separately. Native Kiwix apps and physical mobile hardware need separate validation.
+The [workflow](.github/workflows/phase0.yml) checks the [Phase 0 probe](PHASE0.md), Phase 1, Phase 2 and Phase 3 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, three DOS missions, HTML5 saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. An intermittent Kiwix toolbar scroll read between iframe loads is logged separately. Native Kiwix apps and physical mobile hardware need separate validation.

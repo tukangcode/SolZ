@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 from zipfile import ZipFile
 
 import flash_pack
+import dos_pack
 
 MAX_FILES = 20000
 MAX_BYTES = 2 * 1024**3
@@ -58,7 +59,7 @@ def copy_export(source, dest):
             raise ValueError("Game exceeds 2 GiB or 20,000 files")
         return dest / name
 
-    if source.is_file() and source.suffix.lower() == ".swf":
+    if source.is_file() and source.suffix.lower() in (".swf", ".jsdos", ".com", ".exe"):
         size = source.stat().st_size
         target = reserve(source.name, size)
         with source.open("rb") as src:
@@ -91,7 +92,7 @@ def copy_export(source, dest):
                 with archive.open(item) as src:
                     write_file(src, target, item.file_size)
     else:
-        raise ValueError(f"Expected a game folder, ZIP or SWF: {source}")
+        raise ValueError(f"Expected a game folder, ZIP, SWF, COM, EXE or jsdos bundle: {source}")
     if not names:
         raise ValueError("Empty game")
     # Strip a single enclosing export directory, never an arbitrary common prefix.
@@ -192,19 +193,35 @@ def prepare(source, staging, web, number, strict):
                 or path.endswith((".sqlite", ".db", ".tmp"))):
             raise ValueError(f"Luna would omit this path: {path}")
     movies = [name for name in paths if name.lower().endswith(".swf")]
+    dos_files = [name for name in paths if name.lower().endswith(dos_pack.EXTENSIONS)]
     default = "index.html"
+    if default not in paths and dos_files and not metadata.get("entry"):
+        if len(dos_files) != 1 or movies:
+            raise ValueError("Multiple launchers. Choose the main entry in solz.json.")
+        default = dos_files[0]
     if default not in paths and movies:
         if len(movies) > 1 and not metadata.get("entry"):
             raise ValueError("Multiple SWFs. Choose the main entry in solz.json.")
         default = movies[0]
     entry = clean(metadata.get("entry", default))
     flash = entry.lower().endswith(".swf")
-    if entry not in paths or not entry.lower().endswith((".html", ".htm", ".swf")):
-        raise ValueError(f"Missing HTML entry {entry!r}. Set entry in solz.json.")
+    dos = entry.lower().endswith(dos_pack.EXTENSIONS)
+    if entry not in paths or not (flash or dos or entry.lower().endswith((".html", ".htm"))):
+        raise ValueError(f"Missing HTML, DOS or Flash entry {entry!r}. Set entry in solz.json.")
     cover = metadata.get("cover", "")
     if cover and (clean(cover) not in paths or Path(cover).suffix.lower() not in
                   (".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif")):
         raise ValueError(f"Invalid cover image: {cover}")
+    folder = f"games/g{number:03d}"
+    target = web / folder
+    target.parent.mkdir(exist_ok=True)
+    if dos:
+        title = metadata.get("title", "").strip() or source.stem
+        description = metadata.get("description", "")
+        cover = dos_pack.prepare(root, paths, entry, title, description, cover, target)
+        files = list(target.iterdir())
+        return Game(title, f"{folder}/index.html", f"{folder}/{cover}" if cover else "",
+                    description, len(files), sum(p.stat().st_size for p in files), "dos")
     if flash:
         flash_pack.validate(root / entry)
     detected, warnings = audit(root, entry, paths)
@@ -217,9 +234,6 @@ def prepare(source, staging, web, number, strict):
         entry = flash_pack.wrapper(root, entry, title)
         paths.add(entry)
     size = sum((root / name).stat().st_size for name in paths)
-    folder = f"games/g{number:03d}"
-    target = web / folder
-    target.parent.mkdir(exist_ok=True)
     root.rename(target)
     return Game(title, f"{folder}/{entry}", f"{folder}/{cover}" if cover else "",
                 metadata.get("description", ""), len(paths), size, "flash" if flash else "html5")

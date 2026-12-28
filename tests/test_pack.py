@@ -1,3 +1,4 @@
+from io import BytesIO
 import json
 from pathlib import Path
 import subprocess
@@ -96,6 +97,58 @@ class Pack(unittest.TestCase):
         self.assertTrue(item("ruffle/ruffle.js").size)
         self.assertFalse(a.has_entry_by_path("games/g002/ruffle/ruffle.js"))
         self.assertIn(b"Ruffle", read("ruffle/LICENSE_MIT.txt"))
+        del a
+
+    def test_dos_validation(self):
+        bundle = self.root / "test.jsdos"
+        for name in ("../bad", "C:/bad", "sub/../file", "a\\b"):
+            with ZipFile(bundle, "w") as z:
+                z.writestr(".jsdos/dosbox.conf", "[autoexec]")
+                z.writestr(name, "x")
+            self.assertIn("Unsupported DOS", self.cli("check", bundle, fail=True))
+        with ZipFile(bundle, "w") as z:
+            z.writestr("demo.com", b"abc")
+        self.assertIn("dosbox.conf", self.cli("check", bundle, fail=True))
+        exe = self.root / "bad.exe"
+        exe.write_bytes(b"MZ" + bytes(58) + bytes([64, 0, 0, 0]) + b"PE")
+        self.assertIn("real-mode", self.cli("check", exe, fail=True))
+        com = self.root / "bad&cmd.com"
+        com.write_bytes(b"abc")
+        self.assertIn("8.3", self.cli("check", com, fail=True))
+
+    @unittest.skipUnless((ROOT / "node_modules/emulators").is_dir(), "Run npm ci first")
+    def test_dos_pack(self):
+        raw = self.root / "TEST.COM"
+        raw.write_bytes(bytes.fromhex("b8004ccd21"))
+        bundle = self.root / "Example.jsdos"
+        with ZipFile(bundle, "w") as z:
+            z.writestr(".jsdos/dosbox.conf", "[autoexec]\nmount c .\nc:\ntest.com\n")
+            z.writestr("TEST.COM", raw.read_bytes())
+        original = bundle.read_bytes()
+        with ZipFile(self.zip, "w") as z:
+            z.writestr("solz.json", '{"entry":"BIN/START.BAT"}')
+            z.writestr("BIN/START.BAT", "test.com")
+            z.writestr("BIN/TEST.COM", raw.read_bytes())
+        self.pack(raw, bundle, self.zip, "--strict")
+        a = Archive(str(self.output))
+        self.assertTrue(a.check())
+
+        def read(path):
+            return bytes(a.get_entry_by_path(path).get_item().content)
+
+        manifest = json.loads(read("manifest.json"))
+        self.assertEqual(manifest["format"], "solz-3")
+        self.assertEqual([g["kind"] for g in manifest["games"]], ["html5", "dos", "dos", "dos"])
+        with ZipFile(BytesIO(read("games/g002/game.jsdos"))) as z:
+            self.assertEqual(z.read("TEST.COM"), raw.read_bytes())
+            self.assertIn(b"TEST.COM", z.read(".jsdos/dosbox.conf"))
+        self.assertEqual(read("games/g003/game.jsdos"), original)
+        with ZipFile(BytesIO(read("games/g004/game.jsdos"))) as z:
+            self.assertIn(b"cd BIN\nSTART.BAT", z.read(".jsdos/dosbox.conf"))
+        self.assertTrue(read("dos/wdosbox.wasm").startswith(b"\0asm"))
+        self.assertIn(b"GNU GENERAL PUBLIC LICENSE", read("dos/LICENSE.txt"))
+        self.assertFalse(a.has_entry_by_path("games/g002/dos/wdosbox.wasm"))
+        self.assertFalse(a.has_entry_by_path("ruffle/ruffle.js"))
         del a
 
     def test_offline_audit(self):

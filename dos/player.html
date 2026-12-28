@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="id"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'">
+<title>$title · SolZ DOS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101e28;color:#fff9df;font:16px/1.4 system-ui,sans-serif}
+main{width:min(94%,740px);margin:auto;padding:14px 0}
+header,.line,.pad,.tools{display:flex;align-items:center;justify-content:space-between;gap:8px}
+a{color:#89ebc9;text-decoration:none;font-weight:bold}
+small{font:bold 13px monospace;letter-spacing:1.5px;color:#88ddc1}
+h1{font-size:clamp(22px,4vw,35px);letter-spacing:-.04em;margin:12px 0;overflow-wrap:anywhere}
+#stage{background:#07121e;position:relative;display:grid;place-items:center;aspect-ratio:4/3;width:min(100%,74vh);margin:0 auto;border:2px solid #4e687b;border-radius:8px;overflow:hidden}
+canvas{position:absolute;width:100%;height:100%;image-rendering:pixelated}
+button{background:#213c4b;border:1px solid #486674;border-bottom:4px solid #07131c;border-radius:14px;color:#fff9df;padding:10px;font:bold 15px system-ui,sans-serif;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+button:active,.down{transform:translateY(2px);background:#376175}button:disabled{opacity:.55}
+#start{position:relative;background:#ffcd61;color:#132431;padding:15px 26px;font-size:18px;border-radius:40px}
+.line{margin:10px 0 14px;font-size:13px;color:#b7d8df}.line button{font-size:13px;padding:8px 11px;white-space:nowrap}
+.pad{max-width:520px;margin:auto;gap:12px}
+.arrows{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:52%}
+.arrows button{font-size:23px;padding:7px 0;min-height:48px}
+.arrows button:first-child{grid-column:2}.arrows button:nth-child(2){grid-column:1}.arrows button:last-child{grid-column:3;grid-row:2}.arrows button:nth-child(3){grid-column:2;grid-row:3}
+.tools{display:grid;grid-template-columns:1fr 1fr;width:45%;gap:6px}
+.tools button{min-height:48px;padding:6px}
+.tools button:last-child{grid-column:1/3;background:#95eed2;color:#14262e}
+p{overflow-wrap:anywhere;text-align:center;color:#c9e6e5;font-size:14px}p:empty{display:none}
+footer{text-align:center;margin-top:16px;font-size:13px;color:#a6bec6}
+@media(orientation:landscape) and (max-height:540px){
+ main{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;padding:5px 0}header{grid-column:1/-1}h1,p,footer{display:none}
+ #stage{grid-row:2/4;width:min(100%,116vh)}.pad{grid-row:3}.line{margin:0}}
+</style>
+<script defer src="../../dos/player.js"></script>
+</head>
+<body><main>
+<header><a href="../../index.html">← Koleksi</a><small>SolZ / DOS</small></header>
+<h1>$title</h1>
+<div id="stage"><canvas width="320" height="200" aria-label="Layar DOS"></canvas>
+<button id="start">▶ Mainkan</button></div>
+<div class="line"><span role="status">Ketuk Mainkan untuk membuka DOSBox.</span>
+<button id="pause" disabled>Jeda</button><button id="reset">Muat ulang</button></div>
+<div class="pad">
+<div class="arrows">
+<button data-key="265" aria-label="Atas">↑</button>
+<button data-key="263" aria-label="Kiri">←</button>
+<button data-key="264" aria-label="Bawah">↓</button>
+<button data-key="262" aria-label="Kanan">→</button>
+</div>
+<div class="tools">
+<button data-key="256">Esc</button><button data-key="341">Ctrl</button>
+<button data-key="342">Alt</button><button data-key="257">Enter</button>
+<button data-key="32">Spasi</button>
+</div></div>
+<p>$description</p>
+<footer>js-dos · DOSBox · <a href="../../dos/SOURCES.txt">Sumber</a> · <a href="../../dos/LICENSE.txt">GPL v2</a></footer>
+</main></body></html>

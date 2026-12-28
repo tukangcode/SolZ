@@ -74,6 +74,11 @@ def play(browser, base, mobile, zim):
     label = "touch" if mobile else "desktop"
     try:
         page.goto(base + "/content/" + zim.stem + "/")
+        if zim.stem == "solz-phase3":
+            from dos_play import dos_play
+            dos_play(page, base, zim, mobile, requests)
+            assert not errors, errors
+            return
         if zim.stem == "solz-phase2":
             from flash_play import flash_play
             flash_play(page, base, zim, mobile, requests)
@@ -144,6 +149,9 @@ def run(args):
     if args.flash:
         zim = ROOT / "dist/solz-phase2.zim"
         wasm = "/games/g002/flip.wasm"
+    if args.dos:
+        zim = ROOT / "dist/solz-phase3.zim"
+        wasm = "/dos/wdosbox.wasm"
     with zim.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     with socket.socket() as sock:
@@ -188,4 +196,5 @@ if __name__ == "__main__":
                         help="Use ipv4 only in an isolated test container without interface enumeration")
     parser.add_argument("--collection", action="store_true")
     parser.add_argument("--flash", action="store_true")
+    parser.add_argument("--dos", action="store_true")
     run(parser.parse_args())

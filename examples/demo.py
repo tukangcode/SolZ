@@ -1,4 +1,4 @@
-"""Build a real two-game collection, using a folder and a wrapped ZIP."""
+"""Build a collection of original HTML5 and optional Flash and DOS games."""
 import argparse
 import json
 from pathlib import Path
@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from build import FLIP, ASSETS
 
 
-def demo(zims, flash=False):
+def demo(zims, flash=False, dos=False):
     with TemporaryDirectory() as temp:
         sun = Path(temp) / "Sun Circuit"
         sun.mkdir()
@@ -39,6 +39,21 @@ def demo(zims, flash=False):
             export(orbit)
             games.insert(0, orbit)
             output = "solz-phase2.zim"
+        if dos:
+            kargo = Path(temp) / "Kargo Bulan"
+            kargo.mkdir()
+            obj = Path(temp) / "kargo.o"
+            copyfile(ROOT / "examples/kargo.s", kargo / "KARGO.S")
+            subprocess.run(["as", "--32", "-o", obj, kargo / "KARGO.S"], check=True)
+            subprocess.run(["ld", "-m", "elf_i386", "--oformat", "binary", "-Ttext", "0x100",
+                            "-o", kargo / "KARGO.COM", obj], check=True)
+            copyfile(ROOT / "examples/kargo.svg", kargo / "cover.svg")
+            (kargo / "solz.json").write_text(json.dumps({
+                "title": "Kargo Bulan", "entry": "KARGO.COM", "cover": "cover.svg",
+                "description": "Dorong peti kuning ke berlian hijau. Spasi untuk mengulang.",
+            }), encoding="utf8")
+            games.insert(0, kargo)
+            output = "solz-mixed.zim" if flash else "solz-phase3.zim"
         subprocess.run([sys.executable, ROOT / "solz.py", "pack", *games,
                         "--zims", zims, "--title", "Orbit Arcade", "--strict", "--force",
                         "-o", ROOT / "dist" / output], check=True)
@@ -48,5 +63,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zims", type=Path, default=ROOT.parent / "ZIMS")
     parser.add_argument("--flash", action="store_true")
+    parser.add_argument("--dos", action="store_true")
     args = parser.parse_args()
-    demo(args.zims, args.flash)
+    demo(args.zims, args.flash, args.dos)

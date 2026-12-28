@@ -1,0 +1,13 @@
+SolZ uses the unmodified js-dos emulators 8.5.3 DOSBox backend
+by Alexander Guryanov and contributors, under GNU GPL v2.
+See LICENSE.txt. Includes emulators.js, wdosbox.js, and wdosbox.wasm.
+
+Corresponding source and build scripts
+https://github.com/js-dos/emulators/tree/e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5
+git clone --recursive https://github.com/js-dos/emulators.git
+cd emulators
+git checkout e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5
+git submodule update --init --recursive
+
+SolZ player source and demo assembly
+https://github.com/tukangcode/SolZ/tree/experiment/phase-3

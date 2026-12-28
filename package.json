@@ -1,1 +1,1 @@
-{"name":"solz-flash","private":true,"dependencies":{"@ruffle-rs/ruffle":"0.8.0"}}
+{"name":"solz-arcade","private":true,"dependencies":{"@ruffle-rs/ruffle":"0.8.0","emulators":"8.5.3"}}

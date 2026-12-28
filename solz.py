@@ -1,4 +1,4 @@
-"""Package trusted HTML5 and Flash games into a single offline Luna ZIM."""
+"""Package trusted HTML5, DOS and Flash games into a single offline Luna ZIM."""
 import argparse
 import base64
 from dataclasses import asdict
@@ -14,10 +14,12 @@ from urllib.parse import quote
 from zipfile import BadZipFile
 
 import flash_pack
+import dos_pack
 from game_input import CHUNK, prepare
 
 ROOT = Path(__file__).resolve().parent
 EXTRA = {
+    ".jsdos": "application/zip",
     ".swf": "application/x-shockwave-flash",
     ".wasm": "application/wasm", ".mjs": "application/javascript",
     ".webmanifest": "application/manifest+json", ".ogg": "audio/ogg",
@@ -46,6 +48,8 @@ def catalog(web, title, games):
                 remaining -= size
             image = f'<img src="{url}" data-file="{quote(game.cover)}" alt="">'+image
         badge = '<b class="flash">FLASH</b>' if game.kind == "flash" else ""
+        if game.kind == "dos":
+            badge = '<b class="flash dos">DOS</b>'
         cards.append(f'''<li><a class="card" href="{quote(game.entry)}">
           <div class="art">{image}{badge}</div>
           <div class="caption"><div class="info"><h2>{escape(game.title)}</h2>
@@ -56,7 +60,8 @@ def catalog(web, title, games):
     (web / "index.html").write_text(page, encoding="utf8")
     for name in ("shelf.css", "shelf.js"):
         shutil.copyfile(ROOT / "catalog" / name, web / name)
-    data = {"format": "solz-2" if any(g.kind == "flash" for g in games) else "solz-1", "title": title, "games": [asdict(g) for g in games]}
+    version = max({"html5": 1, "flash": 2, "dos": 3}[game.kind] for game in games)
+    data = {"format": f"solz-{version}", "title": title, "games": [asdict(g) for g in games]}
     (web / "manifest.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
 
 
@@ -130,6 +135,8 @@ def run(args):
             title = args.title.strip() or "Koleksi game"
             if any(game.kind == "flash" for game in games):
                 flash_pack.install(web)
+            if any(game.kind == "dos" for game in games):
+                dos_pack.install(web)
             catalog(web, title, games)
             pending = root / output.name
             write_zim(args.zims.resolve(), web, pending, title)
@@ -144,7 +151,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     for command in ("check", "pack"):
         sub = commands.add_parser(command)
-        sub.add_argument("games", type=Path, nargs="+", help="One folder, ZIP or SWF per game")
+        sub.add_argument("games", type=Path, nargs="+", help="One folder, ZIP, SWF, COM, DOS EXE or .jsdos per game")
         sub.add_argument("--strict", action="store_true", help="Treat offline warnings as errors")
         if command == "pack":
             sub.add_argument("-o", "--output", type=Path, required=True)
