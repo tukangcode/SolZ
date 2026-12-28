@@ -13,6 +13,7 @@ def flash_play(page, base, zim, mobile, requests):
     else:
         page.goto(base + "/viewer#" + zim.stem + "/index.html")
         root = page.frame_locator("#content_iframe")
+        expect(page).to_have_title("Orbit Arcade · SolZ", timeout=15000)
     cards = root.locator(".card")
     expect(cards).to_have_count(3)
     for img in root.locator(".art img").all():

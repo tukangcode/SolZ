@@ -115,7 +115,11 @@ def play(browser, base, mobile, zim):
         page.goto(base + "/viewer#" + zim.stem + "/index.html")
         viewer = page.frame_locator("#content_iframe")
         if zim.stem == "solz-phase1":
-            viewer.locator(".card").first.click()
+            # Let Kiwix synchronize the iframe with its own toolbar before
+            # following links. Early clicks can race the initial hash update.
+            expect(page).to_have_title("Orbit Arcade · SolZ", timeout=15000)
+            expect(viewer.locator("input")).to_be_visible()
+            viewer.get_by_role("link", name="Sun Circuit", exact=False).press("Enter")
         expect(viewer.locator("#best")).to_have_text("03")
         expect(viewer.locator("#worker")).to_have_attribute("data-status", "lulus")
         expect(viewer.locator("#wasm")).to_have_attribute("data-status", "lulus")
