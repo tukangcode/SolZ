@@ -74,6 +74,11 @@ def play(browser, base, mobile, zim):
     label = "touch" if mobile else "desktop"
     try:
         page.goto(base + "/content/" + zim.stem + "/")
+        if zim.stem == "solz-phase2":
+            from flash_play import flash_play
+            flash_play(page, base, zim, mobile, requests)
+            assert not errors, errors
+            return
         if zim.stem == "solz-phase1":
             collection(page, label)
         for probe in ["js", "wasm", "worker", "storage", "db"]:
@@ -132,7 +137,11 @@ def play(browser, base, mobile, zim):
 def run(args):
     zim = ROOT / "dist" / ("solz-phase1.zim" if args.collection else "solz-phase0.zim")
     wasm = "/games/g001/flip.wasm" if args.collection else "/flip.wasm"
-    digest = hashlib.sha256(zim.read_bytes()).hexdigest()
+    if args.flash:
+        zim = ROOT / "dist/solz-phase2.zim"
+        wasm = "/games/g002/flip.wasm"
+    with zim.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -162,7 +171,8 @@ def run(args):
     finally:
         server.terminate()
         server.wait(timeout=10)
-    assert digest == hashlib.sha256(zim.read_bytes()).hexdigest()
+    with zim.open("rb") as stream:
+        assert digest == hashlib.file_digest(stream, "sha256").hexdigest()
     print(json.dumps(result))
 
 
@@ -173,4 +183,5 @@ if __name__ == "__main__":
     parser.add_argument("--address", default="127.0.0.1", choices=["127.0.0.1", "ipv4"],
                         help="Use ipv4 only in an isolated test container without interface enumeration")
     parser.add_argument("--collection", action="store_true")
+    parser.add_argument("--flash", action="store_true")
     run(parser.parse_args())

@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from build import FLIP, ASSETS
 
 
-def demo(zims):
+def demo(zims, flash=False):
     with TemporaryDirectory() as temp:
         sun = Path(temp) / "Sun Circuit"
         sun.mkdir()
@@ -31,12 +31,22 @@ def demo(zims):
             for file in sorted((ROOT / "examples/tide").rglob("*")):
                 if file.is_file():
                     archive.write(file, file.relative_to(ROOT / "examples"))
-        subprocess.run([sys.executable, ROOT / "solz.py", "pack", sun, tide,
+        games = [sun, tide]
+        output = "solz-phase1.zim"
+        if flash:
+            from orbit import export
+            orbit = Path(temp) / "Orbit Kembar"
+            export(orbit)
+            games.insert(0, orbit)
+            output = "solz-phase2.zim"
+        subprocess.run([sys.executable, ROOT / "solz.py", "pack", *games,
                         "--zims", zims, "--title", "Orbit Arcade", "--strict", "--force",
-                        "-o", ROOT / "dist/solz-phase1.zim"], check=True)
+                        "-o", ROOT / "dist" / output], check=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zims", type=Path, default=ROOT.parent / "ZIMS")
-    demo(parser.parse_args().zims)
+    parser.add_argument("--flash", action="store_true")
+    args = parser.parse_args()
+    demo(args.zims, args.flash)

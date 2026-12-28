@@ -10,6 +10,8 @@ import stat
 from urllib.parse import unquote, urlsplit
 from zipfile import ZipFile
 
+import flash_pack
+
 MAX_FILES = 20000
 MAX_BYTES = 2 * 1024**3
 SCAN_LIMIT = 4 * 1024**2
@@ -56,7 +58,12 @@ def copy_export(source, dest):
             raise ValueError("Game exceeds 2 GiB or 20,000 files")
         return dest / name
 
-    if source.is_dir():
+    if source.is_file() and source.suffix.lower() == ".swf":
+        size = source.stat().st_size
+        target = reserve(source.name, size)
+        with source.open("rb") as src:
+            write_file(src, target, size)
+    elif source.is_dir():
         for root, dirs, files in os.walk(source, onerror=walk_error):
             for basename in dirs + files:
                 p = Path(root) / basename
@@ -84,7 +91,7 @@ def copy_export(source, dest):
                 with archive.open(item) as src:
                     write_file(src, target, item.file_size)
     else:
-        raise ValueError(f"Expected a game folder or ZIP: {source}")
+        raise ValueError(f"Expected a game folder, ZIP or SWF: {source}")
     if not names:
         raise ValueError("Empty game")
     # Strip a single enclosing export directory, never an arbitrary common prefix.
@@ -164,6 +171,7 @@ class Game:
     description: str
     files: int
     size: int
+    kind: str
 
 
 def prepare(source, staging, web, number, strict):
@@ -183,23 +191,35 @@ def prepare(source, staging, web, number, strict):
         if (any(x.startswith("_") for x in parts) or "raw" in parts[:-1]
                 or path.endswith((".sqlite", ".db", ".tmp"))):
             raise ValueError(f"Luna would omit this path: {path}")
-    entry = clean(metadata.get("entry", "index.html"))
-    if entry not in paths or not entry.lower().endswith((".html", ".htm")):
+    movies = [name for name in paths if name.lower().endswith(".swf")]
+    default = "index.html"
+    if default not in paths and movies:
+        if len(movies) > 1 and not metadata.get("entry"):
+            raise ValueError("Multiple SWFs. Choose the main entry in solz.json.")
+        default = movies[0]
+    entry = clean(metadata.get("entry", default))
+    flash = entry.lower().endswith(".swf")
+    if entry not in paths or not entry.lower().endswith((".html", ".htm", ".swf")):
         raise ValueError(f"Missing HTML entry {entry!r}. Set entry in solz.json.")
     cover = metadata.get("cover", "")
     if cover and (clean(cover) not in paths or Path(cover).suffix.lower() not in
                   (".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif")):
         raise ValueError(f"Invalid cover image: {cover}")
+    if flash:
+        flash_pack.validate(root / entry)
     detected, warnings = audit(root, entry, paths)
     title = metadata.get("title", "").strip() or detected or source.stem
     for warning in warnings[:25]:
         print(f"Warning [{number}] {warning}")
     if strict and warnings:
         raise ValueError(f"Offline check failed with {len(warnings)} warning(s)")
+    if flash:
+        entry = flash_pack.wrapper(root, entry, title)
+        paths.add(entry)
     size = sum((root / name).stat().st_size for name in paths)
     folder = f"games/g{number:03d}"
     target = web / folder
     target.parent.mkdir(exist_ok=True)
     root.rename(target)
     return Game(title, f"{folder}/{entry}", f"{folder}/{cover}" if cover else "",
-                metadata.get("description", ""), len(paths), size)
+                metadata.get("description", ""), len(paths), size, "flash" if flash else "html5")

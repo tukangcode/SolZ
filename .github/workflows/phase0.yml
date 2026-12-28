@@ -1,7 +1,7 @@
-name: SolZ HTML5
+name: SolZ HTML5 and Flash
 on:
   push:
-    branches: [main, experiment/phase-0, experiment/phase-1]
+    branches: [main, experiment/phase-0, experiment/phase-1, experiment/phase-2]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -35,12 +35,15 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Install locked self-hosted Ruffle package
+        run: npm ci --ignore-scripts --no-fund --no-audit
       - name: Build and verify with Luna
         run: |
           python -m pip install -r requirements.txt playwright
           python build.py --zims .zims
           SOLZ_ZIMS=.zims python tests/test_pack.py -v
           python examples/demo.py --zims .zims
+          python examples/demo.py --zims .zims --flash
           cd dist && sha256sum *.zim > SHA256SUMS.txt
       - name: Fetch official Kiwix Serve and check digest
         env:
@@ -58,8 +61,40 @@ jobs:
           kiwix-serve --version
           python tests/smoke.py --chrome "$(command -v google-chrome)"
           python tests/smoke.py --collection --chrome "$(command -v google-chrome)"
+          python tests/smoke.py --flash --chrome "$(command -v google-chrome)"
       - uses: actions/upload-artifact@v6
         with:
-          name: SolZ-Phase1-Kiwix-${{ matrix.version }}
+          name: SolZ-Phase2-Kiwix-${{ matrix.version }}
           path: dist/
           if-no-files-found: error
+
+  publish-demo:
+    name: Publish tested Phase 2 demo to downloads
+    needs: play
+    if: github.event_name == 'push' && github.ref == 'refs/heads/experiment/phase-2' && contains(github.event.head_commit.message, '[publish demo]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: downloads
+          path: public
+      - uses: actions/download-artifact@v7
+        with:
+          name: SolZ-Phase2-Kiwix-4.0.0
+          path: tested
+      - name: Verify and publish only the new ZIM
+        run: |
+          cd tested
+          grep -E '^[a-f0-9]{64}  solz-phase2\.zim$' SHA256SUMS.txt > solz-phase2.zim.sha256
+          sha256sum -c solz-phase2.zim.sha256
+          test ! -e ../public/solz-phase2.zim
+          cp solz-phase2.zim solz-phase2.zim.sha256 ../public/
+          cd ../public
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- solz-phase2.zim solz-phase2.zim.sha256
+          git commit -m "Publish verified Orbit Kembar Flash demo from ${GITHUB_SHA}"
+          git push origin HEAD:refs/heads/downloads

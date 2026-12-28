@@ -58,6 +58,46 @@ class Pack(unittest.TestCase):
         self.assertEqual((self.game / "bytes.bin").read_bytes(), read("games/g001/bytes.bin"))
         del a
 
+    def test_flash_validation(self):
+        movie = self.root / "bad.swf"
+        for payload in (b"truncated", b"HTML" + bytes(80), b"FWS" + bytes([7, 255, 0, 0, 0]) + bytes(10)):
+            movie.write_bytes(payload)
+            self.assertIn("SWF header", self.cli("check", movie, fail=True))
+        with ZipFile(self.zip, "w") as z:
+            z.writestr("one.swf", b"one")
+            z.writestr("two.swf", b"two")
+        self.assertIn("Multiple SWFs", self.cli("check", self.zip, fail=True))
+
+    @unittest.skipUnless((ROOT / "node_modules/@ruffle-rs/ruffle").is_dir(), "Run npm ci first")
+    def test_mixed_flash_collection(self):
+        sys.path.insert(0, str(ROOT))
+        from examples.orbit import game
+        swf = game()
+        raw = self.root / "Planets & Stars.SWF"
+        raw.write_bytes(swf)
+        with ZipFile(self.zip, "w") as z:
+            z.writestr("wrapped/solz.json", '{"entry":"sub/game.swf","title":"A & B"}')
+            z.writestr("wrapped/sub/game.swf", swf)
+            z.writestr("wrapped/sub/extra.swf", swf)
+        self.pack(raw, self.zip, "--strict")
+        self.assertEqual(raw.read_bytes(), swf)
+        a = Archive(str(self.output))
+        def item(path):
+            return a.get_entry_by_path(path).get_item()
+        def read(path):
+            return bytes(item(path).content)
+        games = json.loads(read("manifest.json"))["games"]
+        self.assertEqual([g["kind"] for g in games], ["html5", "flash", "flash"])
+        self.assertIn(b"Planets%20%26%20Stars.SWF", read(games[1]["entry"]))
+        self.assertIn(b"sub/game.swf", read(games[2]["entry"]))
+        self.assertIn(b"A &amp; B", read(games[2]["entry"]))
+        self.assertEqual(read("games/g003/sub/game.swf"), swf)
+        self.assertEqual(item("games/g003/sub/game.swf").mimetype, "application/x-shockwave-flash")
+        self.assertTrue(item("ruffle/ruffle.js").size)
+        self.assertFalse(a.has_entry_by_path("games/g002/ruffle/ruffle.js"))
+        self.assertIn(b"Ruffle", read("ruffle/LICENSE_MIT.txt"))
+        del a
+
     def test_offline_audit(self):
         self.page.write_text('<img src="logo.png?x"><script src="https://cdn.invalid/a.js"></script>')
         (self.game / "style.css").write_text('body{background:url(/images/a.png)}')

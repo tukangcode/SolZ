@@ -1,8 +1,54 @@
-# SolZ · HTML5 Game Packager
+# SolZ · Flash & HTML5
 
-SolZ turns one or more **trusted, self-contained HTML5 exports** into a playable offline ZIM. The searchable Indonesian catalog links to each game's own HTML entry point. Each game has its own path under `games/`. The packager uses [Luna from ZIMS](https://github.com/tukangcode/ZIMS/tree/7b79f393cd9835fae56d73765b0b0ea5fd6b6c55) without changing that checkout.
+Phase 2 packages **trusted Flash games and HTML5 exports** in a searchable offline ZIM. The [Luna writer](https://github.com/tukangcode/ZIMS/tree/7b79f393cd9835fae56d73765b0b0ea5fd6b6c55) builds the archive. Flash collections include one self-hosted [Ruffle](https://ruffle.rs/) runtime. Pure HTML5 builds have no Ruffle dependency.
 
-## Mainkan demo
+## Coba di Android
+
+[Unduh solz-phase2.zim](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase2.zim) · [SHA-256](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase2.zim.sha256)
+
+1. Unduh file ZIM sekitar 30 MB lalu buka di Kiwix. Matikan internet untuk mencoba mode offline.
+2. Pilih **Orbit Kembar** dan ketuk **Mainkan**. Tunggu Ruffle memuat modul dari arsip. Pilih planet yang sama dengan contoh di atas selama lima ronde.
+3. Uji juga pilihan yang salah, **Coba lagi**, **Main lagi**, dan tombol **Koleksi**. Dua game HTML5 sebelumnya tetap tersedia.
+
+Demo ini memakai SWF 7 orisinal dengan tombol dan logika AVM1 di dalam SWF. Sampul kecil tertanam langsung di halaman koleksi. Jika gambar gagal tampil, katalog mencoba memuat berkas asli dua kali lalu menampilkan nomor game.
+
+Pengujian otomatis memakai Chromium dan Kiwix Serve, termasuk simulasi sentuhan. Dukungan JavaScript, WebAssembly dan grafis bergantung pada pembaca dan perangkat. Jika Ruffle gagal di aplikasi Android, coba lewat Kiwix Serve di Chrome. Jalankan perintah ini di perangkat yang sama dengan browser.
+
+```sh
+kiwix-serve --address=127.0.0.1 --port=8080 solz-phase2.zim
+```
+
+Buka [Orbit Arcade](http://127.0.0.1:8080/content/solz-phase2/). Jika ada masalah, catat versi Kiwix dan Android, nama game, tahap kegagalan serta pesan yang muncul.
+
+## Flash packaging
+
+Follow the Python and ZIMS setup below. For Flash builds only, install the locked runtime using Node.js and npm once. No network connection is required to build or play after setup.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+python examples/demo.py --flash --zims ../ZIMS-solz
+python tests/smoke.py --flash
+```
+
+Use a standalone SWF, folder or ZIP. This example combines Flash and HTML5.
+
+```sh
+python solz.py check game.swf examples/tide --strict
+python solz.py pack game.swf examples/tide --zims ../ZIMS-solz --title "Arcade" -o arcade.zim
+```
+
+For supporting files keep the original directory layout. A folder or ZIP with one SWF and no index.html selects that SWF automatically. If there are multiple movies or an old HTML player, specify the main SWF in the export's `solz.json`.
+
+```json
+{"title":"Orbit Kembar","entry":"play/orbit.swf","cover":"cover.png"}
+```
+
+- SolZ reserves `solz-player.html` in the export root. Ruffle loads on demand after tapping Play. The base for relative assets is the SWF directory.
+- The header check accepts FWS, CWS and ZWS with a declared size up to 256 MiB. It does not validate compressed bodies, scripts, saves, external dependencies or the compatibility of individual games. Use only trusted, distributable files. The player disables script access and URL opening and limits fetches to the local origin. This is not an isolation boundary.
+- Ruffle 0.8.0 from `@ruffle-rs/ruffle` is distributed with its MIT and Apache license texts inside `ruffle/` in Flash ZIMs. The runtime includes two WASM variants for browser compatibility. No proprietary player is included.
+- CI checks the playable SWF using pixels from the rendered game after mouse and touch input. It tests losing, restarting, solving all five rounds, replay, recovery from a broken thumbnail, return to HTML5 and blocking external requests.
+
+## Phase 1 demo
 
 Unduh paket dari [GitHub Actions](https://github.com/tukangcode/SolZ/actions/workflows/phase0.yml), ekstrak ZIP dan gunakan **solz-phase1.zim**. Orbit Arcade berisi dua game orisinal. Sun Circuit menguji WebAssembly, audio, worker dan penyimpanan lokal. Pasang Surut memakai modul JavaScript dari ZIP dengan folder pembungkus.
 
@@ -57,7 +103,7 @@ The title falls back to the HTML title, then the source name. Without cover art 
 - Keep the output outside source folders. Budget space for expanded exports and the full new ZIM. The default refuses to overwrite an existing archive. `--force` replaces it after verifying its checksum, landing page, MIME types, sizes and content in 1 MiB chunks. The demo command regenerates its own fixed output.
 - Limits per game are 20,000 files and 2 GiB uncompressed. Links, encrypted ZIPs, hidden files, nonportable paths and case-insensitive file collisions are rejected. The pinned Luna writer skips names starting with `_`, folders named `raw`, and files ending in `.sqlite`, `.db` or `.tmp`. SolZ rejects those exports instead of silently dropping assets.
 - Run only trusted games. Kiwix serves scripts under a shared browser origin. Path separation prevents filename clashes but does not isolate scripts or browser storage. Use distinct storage keys and a dedicated browser profile. A game can still make network requests if allowed by the browser.
-- This phase covers static web builds. It does not convert native executables, emulate consoles, supply game servers or configure special headers for threaded WASM and compressed Unity builds.
+- SolZ does not convert native executables, emulate consoles, supply game servers or configure special headers for threaded WASM and compressed Unity builds.
 
 ## Verification
 
@@ -70,4 +116,4 @@ python -m playwright install chromium
 python tests/smoke.py --collection
 ```
 
-The [workflow](.github/workflows/phase0.yml) checks both the [Phase 0 probe](PHASE0.md) and Phase 1 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, both games, saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. An intermittent Kiwix toolbar scroll read between iframe loads is logged separately. Native Kiwix apps and physical mobile hardware need separate validation.
+The [workflow](.github/workflows/phase0.yml) checks the [Phase 0 probe](PHASE0.md), Phase 1 and Phase 2 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, both games, saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. An intermittent Kiwix toolbar scroll read between iframe loads is logged separately. Native Kiwix apps and physical mobile hardware need separate validation.

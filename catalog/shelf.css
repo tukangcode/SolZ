@@ -34,3 +34,7 @@ footer { margin:48px 0 0; padding-top:16px; border-top:1px solid #babbb0; font-s
   header span { font-size:10px }
 }
 .play::before { content:""; border:8px solid transparent; border-left:13px solid currentColor; border-right:0 }
+.art { position:relative }
+.art img { position:absolute; inset:0; z-index:1 }
+.art img:not([hidden]) + .placeholder { visibility:hidden }
+.flash { position:absolute; z-index:2; top:14px; left:14px; background:#ffcb5f; color:var(--ink); padding:4px 10px; font:bold 12px monospace; letter-spacing:1px; border-radius:16px; border:2px solid }
