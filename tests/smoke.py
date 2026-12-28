@@ -45,6 +45,7 @@ def play(browser, base, mobile, zim):
     )
     errors = []
     requests = []
+    early_frame_loads = []
 
     def local_only(route):
         url = route.request.url
@@ -65,8 +66,22 @@ def play(browser, base, mobile, zim):
         if ("scrollTop" in str(error) and "updateToolbarVisibilityState" in stack
                 and base + "/skin/viewer.js" in stack):
             print("Kiwix toolbar warning during navigation:", stack)
+        elif ("on_content_load is not defined" in str(error)
+              and "HTMLIFrameElement.onload (" + base + "/viewer#" + zim.stem + "/index.html:" in stack
+              and not early_frame_loads):
+            # Kiwix attaches onload to its empty iframe before deferred viewer.js
+            # defines the callback. Confirm the viewer actually recovered below.
+            early_frame_loads.append(stack)
+            print("Kiwix initial iframe warning:", stack)
         else:
             errors.append(stack or str(error))
+
+    def verify_browser():
+        if early_frame_loads:
+            page.wait_for_function("""stem => typeof window.on_content_load === 'function'
+                && document.querySelector('#content_iframe')?.contentWindow.location.pathname
+                    .startsWith('/content/' + stem + '/')""", arg=zim.stem)
+        assert not errors, errors
 
     page.on("pageerror", browser_error)
     page.on("console", lambda msg: print(msg.text) if msg.type == "error" else None)
@@ -77,17 +92,17 @@ def play(browser, base, mobile, zim):
         if zim.stem == "solz-phase4":
             from retro_play import retro_play
             retro_play(page, base, zim, mobile, requests)
-            assert not errors, errors
+            verify_browser()
             return
         if zim.stem == "solz-phase3-input":
             from dos_play import dos_play
             dos_play(page, base, zim, mobile, requests)
-            assert not errors, errors
+            verify_browser()
             return
         if zim.stem == "solz-phase2":
             from flash_play import flash_play
             flash_play(page, base, zim, mobile, requests)
-            assert not errors, errors
+            verify_browser()
             return
         if zim.stem == "solz-phase1":
             collection(page, label)
@@ -138,7 +153,7 @@ def play(browser, base, mobile, zim):
         expect(viewer.locator("#audio")).to_have_attribute("data-status", "lulus")
         for item in ("style.css", "app.js", "hints.js", "flip.wasm"):
             assert any(u.endswith("/" + item) for u in requests), item
-        assert not errors, errors
+        verify_browser()
         print(label, "passed: viewer, 3 orbits, audio, IndexedDB, reload, worker, WASM, 0 external requests")
     except Exception:
         print(errors, page.url, page.locator("body").inner_text()[:1000])
