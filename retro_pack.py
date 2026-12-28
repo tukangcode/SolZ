@@ -6,17 +6,21 @@ import shutil
 from string import Template
 import subprocess
 import tarfile
+import json
+import ps1_pack
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / "node_modules/.solz"
-CORES = {"nes": "fceumm", "gb": "gambatte", "gbc": "mgba", "gba": "mgba"}
-LABELS = {"nes": "NES", "gb": "GAME BOY", "gbc": "GAME BOY COLOR", "gba": "GAME BOY ADVANCE"}
+CORES = {"nes": "fceumm", "gb": "gambatte", "gbc": "mgba", "gba": "mgba", "ps1": "pcsx_rearmed"}
+CARTRIDGES = {"." + kind for kind in CORES if kind != "ps1"}
+LABELS = {"nes": "NES", "gb": "GAME BOY", "gbc": "GAME BOY COLOR", "gba": "GAME BOY ADVANCE", "ps1": "PS1"}
 VERSION = "4.2.3"
 PACKAGES = {
     "emulatorjs": "8033a18a3398cae5efd7a4c12a633b10672435977290959633d671365b589639",
     "core-fceumm": "72d7ec8a1cace14448b9f2e177e64a37120543e117d274072b02b67576d54025",
     "core-gambatte": "2edc2ed30fb18da28f67e95209a25f18307913a7eaba693d0d8481986c2fdd32",
     "core-mgba": "9ea664b4f998f6304a49c31a427206e2c12a3c1aa3652765ec5aa6db42cad529",
+    "core-pcsx_rearmed": "d641b90c4d4bea0a29e55803a5bc7bd02eb9980e7b4684be6e64618ff165d923",
 }
 
 
@@ -62,21 +66,31 @@ def validate(path, kind):
 
 
 def prepare(root, entry, title, description, cover, target, kind):
-    validate(root / entry, kind)
     target.mkdir()
-    name = f"game.{kind}"
-    shutil.copyfile(root / entry, target / name)
-    with (target / name).open("rb") as rom:
-        digest = sha256()
-        for chunk in iter(lambda: rom.read(65536), b""):
-            digest.update(chunk)
+    if kind == "ps1":
+        files = ps1_pack.stage(root / entry, target)
+    else:
+        validate(root / entry, kind)
+        files = [f"game.{kind}"]
+        shutil.copyfile(root / entry, target / files[0])
+    digest = sha256()
+    sizes = {}
+    for name in files:
+        sizes[name] = (target / name).stat().st_size
+        if len(files) > 1:
+            digest.update(sizes[name].to_bytes(8, "big"))
+        with (target / name).open("rb") as rom:
+            for chunk in iter(lambda: rom.read(1024**2), b""):
+                digest.update(chunk)
     if cover:
         image = "cover" + Path(cover).suffix.lower()
         shutil.copyfile(root / cover, target / image)
         cover = image
     page = Template((ROOT / "retro/player.html").read_text("utf8")).substitute(
         title=escape(title), description=escape(description), kind=kind.upper(),
-        core=CORES[kind], rom=name, digest=digest.hexdigest(), engine=VERSION)
+        core=CORES[kind], rom=files[0], digest=digest.hexdigest(), engine=VERSION,
+        files=escape(json.dumps(sizes)),
+        codec='<script defer src="../../retro/fflate.js"></script>' if kind == "ps1" else "")
     (target / "index.html").write_text(page, encoding="utf8")
     return cover
 
@@ -108,6 +122,10 @@ def install(web, kinds):
     # Reuse the standard GPL v2 text already installed by npm ci.
     shutil.copyfile(ROOT / "node_modules/emulators/LICENSE", dest / "GPL-2.txt")
     cores = {CORES[kind] for kind in kinds}
+    if "pcsx_rearmed" in cores:
+        lib = ROOT / "node_modules/fflate"
+        shutil.copyfile(lib / "umd/index.js", dest / "fflate.js")
+        shutil.copyfile(lib / "LICENSE", dest / "fflate-LICENSE.txt")
     if "mgba" in cores:
         shutil.copyfile(ROOT / "retro/MPL-2.0.txt", dest / "MPL-2.0.txt")
     for core in sorted(cores):

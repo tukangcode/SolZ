@@ -1,4 +1,4 @@
-"""Play all four cartridge programs and inspect their audio and rendered screens."""
+"""Play the console demos and inspect their audio and rendered screens."""
 from io import BytesIO
 import json
 import re
@@ -9,6 +9,9 @@ from playwright.sync_api import expect
 
 
 def retro_play(page, base, zim, mobile, requests):
+    ps1 = zim.stem == "solz-phase5"
+    count = 3 if ps1 else 6
+    title = "Orbit Arcade 5" if ps1 else "Orbit Arcade 4.2"
     root = page
     label = "touch" if mobile else "desktop"
     # Measure real PCM submitted by the core. The diagnostic oscillator does
@@ -32,14 +35,14 @@ def retro_play(page, base, zim, mobile, requests):
     if not mobile:
         page.goto(base + "/viewer#" + zim.stem + "/index.html")
         root = page.frame_locator("#content_iframe")
-        expect(page).to_have_title("Orbit Arcade 4.2 · SolZ", timeout=15000)
+        expect(page).to_have_title(title + " · SolZ", timeout=15000)
     cards = root.locator(".card")
-    expect(cards).to_have_count(6)
+    expect(cards).to_have_count(count)
     for img in root.locator(".card img").all():
         expect(img).to_have_js_property("complete", True)
         assert img.evaluate("img => img.naturalWidth > 0")
     assert not any("/retro/" in url for url in requests)
-    page.screenshot(path=zim.parent / f"retro-shelf-{label}.png", full_page=True)
+    page.screenshot(path=zim.parent / f"{zim.stem}-shelf-{label}.png", full_page=True)
 
     def press(key):
         codes = {"U": ("ArrowUp", 4), "D": ("ArrowDown", 5), "L": ("ArrowLeft", 6),
@@ -81,12 +84,15 @@ def retro_play(page, base, zim, mobile, requests):
         click("#apply")
 
     previous = None
-    for i, (name, core, cart, moves, reset) in enumerate([
+    games = [
+        ("Puncak Neon", "pcsx_rearmed", "ps1", "RAUULLBDDDDBRRRRBUUUUB", "S")
+    ] if ps1 else [
         ("Teluk Mutiara", "mgba", "gbc", "RRURRDRDDLDLLLULL", "B"),
         ("Lintas Awan", "mgba", "gba", "AQAEAEAAQA", "S"),
         ("Rute Senja", "fceumm", "nes", "RRRUURRRRDDDLLL", "S"),
         ("Kebun Pagi", "gambatte", "gb", "AULARRADDALLA", "B"),
-    ]):
+    ]
+    for i, (name, core, cart, moves, reset) in enumerate(games):
         expect(cards.nth(i)).to_contain_text(name)
         offset = len(requests)
         activate(cards.nth(i))
@@ -95,14 +101,16 @@ def retro_play(page, base, zim, mobile, requests):
         expect(root.locator("[role=status]")).to_have_text("Siap", timeout=30000)
         canvas = root.locator("#game canvas.ejs_canvas")
         expect(canvas).to_be_visible()
-        expect(root.locator("button.shoulder")).to_have_count(2 if cart == "gba" else 0)
+        expect(root.locator("button.shoulder")).to_have_count({"ps1":4,"gba":2}.get(cart, 0))
         assert canvas.evaluate("c => c.ownerDocument.documentElement.scrollWidth <= c.ownerDocument.defaultView.innerWidth")
         # Inspect the LULUS banner drawn by the cartridge, not the wrapper.
         def check_banner(won):
             deadline = monotonic() + 5
             while monotonic() < deadline:
                 frame = Image.open(BytesIO(canvas.screenshot())).convert("RGB")
-                if cart == "gba":
+                if ps1:
+                    crop = frame.resize((320, 240)).crop((120, 26, 201, 48))
+                elif cart == "gba":
                     crop = frame.resize((240, 160)).crop((89, 134, 150, 152))
                 elif cart == "nes":
                     crop = frame.resize((256, 224)).crop((106, 42, 150, 55))
@@ -146,7 +154,7 @@ def retro_play(page, base, zim, mobile, requests):
         peak = canvas.evaluate("() => window.pcmPeak")
         assert peak > .005, (core, "no cartridge audio", peak)
         print(label, cart, core, "PCM peak-to-peak", round(peak, 4))
-        for asset in (f"{core}-legacy-wasm.data", f"game.{cart}"):
+        for asset in (f"{core}-legacy-wasm.data", "game.chd" if ps1 else f"game.{cart}"):
             assert any(url.endswith("/" + asset) for url in requests[offset:]), requests[offset:]
         assert not any(u.endswith(".data") and core not in u for u in requests[offset:])
         click("#library")
@@ -167,7 +175,7 @@ def retro_play(page, base, zim, mobile, requests):
         # A fresh emulator must restore the win on re-entry. An emulator
         # teardown can otherwise silently replace the autosave with a reset.
         click("#back")
-        expect(cards).to_have_count(6)
+        expect(cards).to_have_count(count)
         activate(cards.nth(i))
         expect(root.locator("#start")).to_contain_text("Lanjutkan")
         expect(root.locator("#last")).to_contain_text("Otomatis")
@@ -200,7 +208,8 @@ def retro_play(page, base, zim, mobile, requests):
         press(reset)
         check_banner(False)
         activate(root.locator("header a"))
-        expect(cards).to_have_count(6)
-    activate(cards.nth(4))
+        expect(cards).to_have_count(count)
+    activate(cards.nth(len(games)))
     expect(root.locator("#wasm")).to_have_attribute("data-status", "lulus")
-    print(label, "passed: NES, GB, GBC, GBA, HTML5, controls, audio, slots, continue, export/import, 0 external requests")
+    print(label, "passed:", "PS1" if ps1 else "NES, GB, GBC, GBA",
+          "HTML5, controls, audio, slots, continue, export/import, 0 external requests")

@@ -13,6 +13,7 @@ from zipfile import ZipFile
 import flash_pack
 import dos_pack
 import retro_pack
+import ps1_pack
 
 MAX_FILES = 20000
 MAX_BYTES = 2 * 1024**3
@@ -61,11 +62,19 @@ def copy_export(source, dest):
         return dest / name
 
     suffix = source.suffix.lower()
-    if source.is_file() and (suffix in (".swf", ".jsdos", ".com", ".exe") or suffix[1:] in retro_pack.CORES):
-        size = source.stat().st_size
-        target = reserve(source.name, size)
-        with source.open("rb") as src:
-            write_file(src, target, size)
+    if source.is_file() and (suffix in (".swf", ".jsdos", ".com", ".exe") or
+                             suffix in retro_pack.CARTRIDGES or suffix in ps1_pack.DISCS):
+        files = [source]
+        if suffix == ".cue":
+            files.extend(ps1_pack.cue(source)[0])
+        for path in files:
+            clean(path.name)
+            if path.is_symlink() or not path.is_file():
+                raise ValueError(f"Missing or unsafe game file: {path.name}")
+            size = path.stat().st_size
+            target = reserve(path.name, size)
+            with path.open("rb") as src:
+                write_file(src, target, size)
     elif source.is_dir():
         for root, dirs, files in os.walk(source, onerror=walk_error):
             for basename in dirs + files:
@@ -94,7 +103,7 @@ def copy_export(source, dest):
                 with archive.open(item) as src:
                     write_file(src, target, item.file_size)
     else:
-        raise ValueError(f"Expected a game folder, ZIP, SWF, COM, EXE, jsdos, NES, GB, GBC or GBA cartridge: {source}")
+        raise ValueError(f"Expected a game folder, ZIP, SWF, COM, EXE, jsdos, NES, GB, GBC, GBA, PS1 CHD, ISO or CUE with BIN: {source}")
     if not names:
         raise ValueError("Empty game")
     # Strip a single enclosing export directory, never an arbitrary common prefix.
@@ -195,13 +204,19 @@ def prepare(source, staging, web, number, strict):
                 or path.endswith((".sqlite", ".db", ".tmp"))):
             raise ValueError(f"Luna would omit this path: {path}")
     movies = [name for name in paths if name.lower().endswith(".swf")]
-    dos_files = [name for name in paths if name.lower().endswith(dos_pack.EXTENSIONS)]
-    carts = [name for name in paths if Path(name).suffix.lower()[1:] in retro_pack.CORES]
+    carts = {}
+    for name in paths:
+        ext = Path(name).suffix.lower()
+        if ext in retro_pack.CARTRIDGES:
+            carts[name] = ext[1:]
+        elif ext in ps1_pack.DISCS or (ext == ".exe" and ps1_pack.is_exe(root / name)):
+            carts[name] = "ps1"
+    dos_files = [name for name in paths if name not in carts and name.lower().endswith(dos_pack.EXTENSIONS)]
     default = "index.html"
     if default not in paths and carts and not metadata.get("entry"):
         if len(carts) > 1 or movies or dos_files:
             raise ValueError("Multiple launchers. Choose the main entry in solz.json.")
-        default = carts[0]
+        default = next(iter(carts))
     if default not in paths and dos_files and not metadata.get("entry"):
         if len(dos_files) != 1 or movies:
             raise ValueError("Multiple launchers. Choose the main entry in solz.json.")
@@ -212,8 +227,8 @@ def prepare(source, staging, web, number, strict):
         default = movies[0]
     entry = clean(metadata.get("entry", default))
     flash = entry.lower().endswith(".swf")
-    dos = entry.lower().endswith(dos_pack.EXTENSIONS)
-    cart = Path(entry).suffix.lower()[1:] if entry in carts else None
+    dos = entry in dos_files
+    cart = carts.get(entry)
     if entry not in paths or not (flash or dos or cart or entry.lower().endswith((".html", ".htm"))):
         raise ValueError(f"Missing HTML, DOS, console or Flash entry {entry!r}. Set entry in solz.json.")
     cover = metadata.get("cover", "")

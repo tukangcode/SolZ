@@ -91,3 +91,13 @@ textarea{width:100%;font-size:13px;overflow-wrap:anywhere;resize:vertical}
  .system{margin-bottom:4px}
  .line button,.sound button{padding:4px 8px}
 }
+body[data-kind="PS1"]{background:#141329;--mint:#75efdf;--accent:#ffba68;--panel:#232443;--border:#50537e}
+[data-kind="PS1"] .action{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;width:48%}
+[data-kind="PS1"] .action button{width:100%;margin:0;background:#303453;color:#99cdff;font-size:26px}
+[data-kind="PS1"] [data-id="0"]{grid-area:3/2}
+[data-kind="PS1"] .action [data-id="1"]{grid-area:2/1;color:#ffabe7}
+[data-kind="PS1"] .action [data-id="8"]{grid-area:2/3;color:#ff8c92}
+[data-kind="PS1"] .action [data-id="9"]{grid-area:1/2;color:var(--mint)}
+[data-kind="PS1"] .system{max-width:440px;margin:5px auto 8px;gap:4px}
+[data-kind="PS1"] .system button{padding:6px 1px;min-width:0;flex:1;font-size:13px}
+[data-kind="PS1"] .system button:not(.shoulder){flex:1.24}

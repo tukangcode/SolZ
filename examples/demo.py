@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from build import FLIP, ASSETS
 
 
-def demo(zims, flash=False, dos=False, retro=False):
+def demo(zims, flash=False, dos=False, retro=False, ps1=False):
     with TemporaryDirectory() as temp:
         sun = Path(temp) / "Sun Circuit"
         sun.mkdir()
@@ -73,8 +73,25 @@ def demo(zims, flash=False, dos=False, retro=False):
             covers(*(folder / "cover.png" for folder in new))
             games[:0] = new + export(Path(temp))
             output = "solz-all.zim" if flash or dos else "solz-phase4-2.zim"
+        title = "Orbit Arcade 4.2" if retro else "Orbit Arcade"
+        if ps1:
+            from examples.ps1 import build
+            work = Path(temp) / "build"
+            work.mkdir()
+            build(work)
+            neon = Path(temp) / "Puncak Neon"
+            neon.mkdir()
+            copyfile(work / "disc.chd", neon / "disc.chd")
+            copyfile(ROOT / "examples/neon.svg", neon / "cover.svg")
+            (neon / "solz.json").write_text(json.dumps({
+                "title": "Puncak Neon", "entry": "disc.chd", "cover": "cover.svg",
+                "description": "Nyalakan empat sudut dengan ×. Gunakan panah dan lewati tiap petak sekali. ○ mundur satu langkah. Start mengulang."
+            }), encoding="utf8")
+            games.insert(0, neon)
+            title = "Orbit Arcade 5"
+            output = "solz-phase5.zim"
         subprocess.run([sys.executable, ROOT / "solz.py", "pack", *games,
-                        "--zims", zims, "--title", "Orbit Arcade 4.2" if retro else "Orbit Arcade", "--strict", "--force",
+                        "--zims", zims, "--title", title, "--strict", "--force",
                         "-o", ROOT / "dist" / output], check=True)
 
 
@@ -84,5 +101,8 @@ if __name__ == "__main__":
     parser.add_argument("--flash", action="store_true")
     parser.add_argument("--dos", action="store_true")
     parser.add_argument("--retro", action="store_true")
+    parser.add_argument("--ps1", action="store_true")
     args = parser.parse_args()
-    demo(args.zims, args.flash, args.dos, args.retro)
+    if args.ps1 and (args.flash or args.dos or args.retro):
+        parser.error("--ps1 builds a separate PS1 and HTML5 collection")
+    demo(args.zims, args.flash, args.dos, args.retro, args.ps1)

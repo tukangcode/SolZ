@@ -9,11 +9,18 @@ const saves = new SolZStore(document.body.dataset);
 const active = new Map();
 const transitions = new Map();
 const advance = document.body.dataset.kind === "GBA";
-if (!advance) document.querySelectorAll(".shoulder").forEach(el => el.remove());
+const ps1 = document.body.dataset.kind === "PS1";
+document.querySelectorAll(ps1 ? ".cart" : ".ps1").forEach(el => el.remove());
+if (!advance && !ps1) document.querySelectorAll(".shoulder").forEach(el => el.remove());
+if (ps1) {
+  for (const [id, text] of [[0,"×"], [8,"○"], [10,"L1"], [11,"R1"]])
+    document.querySelector('button[data-id="' + id + '"]').textContent = text;
+}
 const buttons = [...document.querySelectorAll("button[data-id]")];
 const keys = {KeyZ:0, KeyX:8, ShiftLeft:2, ShiftRight:2, Enter:3,
   ArrowUp:4, ArrowDown:5, ArrowLeft:6, ArrowRight:7};
-if (advance) Object.assign(keys, {KeyQ:10, KeyE:11});
+if (advance || ps1) Object.assign(keys, {KeyQ:10, KeyE:11});
+if (ps1) Object.assign(keys, {KeyA:1, KeyS:9, KeyW:12, KeyR:13});
 let player, ready = false, engaged = false, stateSize = 0, interval;
 
 function note(text) {
@@ -196,8 +203,8 @@ function snapshot() {
 }
 
 function restore(bytes) {
-  SolZStore.validate(bytes);
-  if (bytes.length !== stateSize) throw Error("Ukuran simpanan tidak cocok dengan kartrid.");
+  saves.validate(bytes);
+  if (bytes.length !== stateSize) throw Error("Ukuran simpanan tidak cocok dengan game.");
   release();
   player.gameManager.loadState(bytes);
   engaged = false;
@@ -242,19 +249,70 @@ function fail(error) {
   pause.hidden = true;
   byId("library").disabled = false;
   statusText.textContent = "Gagal memuat";
-  note("Coba Kiwix Serve di Chrome dengan WebGL aktif.");
+  note(ps1 ? "Periksa format dan ukuran game PS1. Coba Kiwix Serve di Chrome dengan WebGL aktif." :
+    "Coba Kiwix Serve di Chrome dengan WebGL aktif.");
   console.error(error);
 }
 byId("retry").onclick = () => location.reload();
+
+// Preallocate one MEMFS file per disc component. Never build a second
+// whole-disc buffer or pass a raw CD through the generic archive decoder.
+async function mountDisc(emulator, progress) {
+  const fs = emulator.gameManager.FS;
+  const {rom, files} = document.body.dataset;
+  const parts = Object.entries(JSON.parse(files));
+  const total = parts.reduce((n, [, size]) => n + size, 0);
+  let loaded = 0;
+  emulator.fileName = emulator.getBaseFileName(true);
+  for (const [name, size] of parts) {
+    const url = new URL(name, document.baseURI);
+    const response = await fetch(url, {redirect:"error"});
+    if (!response.ok) throw Error("Missing PS1 file " + name);
+    const path = "/" + (name === rom ? emulator.fileName : name);
+    const stream = fs.open(path, "w");
+    let offset = 0;
+    function write(chunk) {
+      if (offset + chunk.length > size || fs.write(stream, chunk, 0, chunk.length, offset) !== chunk.length)
+        throw Error("Invalid PS1 file size");
+      offset += chunk.length;
+      loaded += chunk.length;
+      progress(Math.floor(loaded * 100 / total));
+    }
+    try {
+      fs.truncate(path, size);
+      if (response.body?.getReader) {
+        const reader = response.body.getReader();
+        for (;;) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          write(value);
+        }
+      } else write(new Uint8Array(await response.arrayBuffer()));
+      if (offset !== size) throw Error("Incomplete PS1 file " + name);
+    } finally { fs.close(stream); }
+  }
+}
 
 async function launch(bytes) {
   start.disabled = true;
   byId("new").hidden = true;
   byId("library").disabled = true;
-  byId("last").textContent = "Membaca kartrid dari ZIM";
+  byId("last").textContent = ps1 ? "Membaca game PS1 dari ZIM" : "Membaca kartrid dari ZIM";
   start.textContent = "Memuat…";
   statusText.textContent = "Memuat…";
-  const timeout = setTimeout(() => fail(Error("Emulator timeout")), 30000);
+  let timeout, failed = false, lastPercent = -1;
+  function abort(error) {
+    failed = true;
+    clearTimeout(timeout);
+    fail(error);
+  }
+  function progress(percent) {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => abort(Error("Emulator timeout")), ps1 ? 90000 : 30000);
+    if (percent !== lastPercent) byId("last").textContent = "Memuat PS1 · " + percent + "%";
+    lastPercent = percent;
+  }
+  progress(-1);
   try {
     for (const name of ["emulator","nipplejs","shaders","storage","gamepad","GameManager","compression"]) {
       await new Promise((resolve,reject) => {
@@ -283,6 +341,14 @@ async function launch(bytes) {
     const {core, rom, digest} = document.body.dataset;
     class Offline extends window.EmulatorJS {
       checkForUpdates() {}
+      async downloadRom() {
+        if (!ps1) return super.downloadRom();
+        try { await mountDisc(this, progress); }
+        catch (error) { abort(error); }
+      }
+      startGame() {
+        if (!failed) super.startGame();
+      }
       // Settings and snapshots are managed by SolZ, including on readers
       // where even accessing the localStorage property throws.
       preGetSetting() { return null; }
@@ -315,6 +381,7 @@ async function launch(bytes) {
       clearInterval(interval);
     });
     player.on("start", () => {
+      if (failed) return;
       clearTimeout(timeout);
       byId("launch").hidden = true;
       byId("retry").hidden = true;
@@ -328,13 +395,17 @@ async function launch(bytes) {
       try {
         if (!player.gameManager.supportsStates()) throw Error();
         const sample = player.gameManager.getState();
-        SolZStore.validate(sample);
+        saves.validate(sample);
         stateSize = sample.length;
         if (bytes) restore(bytes);
         interval = setInterval(() => {
           if (!player.paused && !document.hidden) checkpoint();
         }, 30000);
-      } catch {
+      } catch (error) {
+        if (ps1 && !stateSize) {
+          player.pause();
+          return abort(error);
+        }
         note(bytes ? "Gagal memuat simpanan. File asli tetap ada." : "Snapshot tidak tersedia untuk game ini.");
       }
       if (document.hidden) background();

@@ -126,3 +126,24 @@ test("urgent writes have a synchronous copy even when IndexedDB is still pending
   tx.onabort();
   assert.equal(await pending, true);
 });
+
+test("bounded PS1 save compression is isolated from cartridge saves", async () => {
+  const fflate = require("fflate");
+  const Store = storage({fflate});
+  const store = new Store({...game, core:"pcsx_rearmed"});
+  const bytes = state(0, 0x440000);
+  bytes.set(Buffer.from("STv4"), 16);
+  bytes.fill(0xa5, 4000000, 4200000);
+  const text = store.encode(bytes, 300);
+  assert.ok(text.length < 100000);
+  assert.deepEqual(store.decode(text).state, bytes);
+  assert.throws(() => new Store(game).encode(bytes));
+  assert.throws(() => store.encode(state()));
+  assert.throws(() => store.encode(state(0, 0x440000)));
+  for (const raw of [bytes.subarray(0, 50), new Uint8Array(bytes.length + 1)]) {
+    if (raw.length > bytes.length) raw.set(bytes);
+    const data = Store.base64(fflate.deflateSync(raw));
+    const crc = Store.checksum(store.prefix + "300:" + data);
+    assert.throws(() => store.decode(JSON.stringify({...JSON.parse(text), data, crc})));
+  }
+});

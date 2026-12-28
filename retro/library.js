@@ -157,13 +157,13 @@ byId("export").onclick = () => runAction(() => exportText(saves.encode(snapshot(
 byId("import").onclick = () => {
   clearTransfer();
   panel("transfer", "Impor simpanan");
-  byId("help").textContent = "Gunakan cadangan tepercaya dari kartrid dan versi emulator yang sama. Setelah impor, pilih Muat.";
+  byId("help").textContent = "Gunakan cadangan tepercaya dari game dan versi emulator yang sama. Setelah impor, pilih Muat.";
   byId("receive").hidden = false;
   byId("apply").hidden = false;
   byId("download").hidden = true;
   byId("copy").hidden = true;
   byId("code").readOnly = false;
-  byId("code").maxLength = SolZStore.fileLimit;
+  byId("code").maxLength = saves.fileLimit;
   byId("target").value = String(Math.max(1, saves.slots.findIndex((row, i) => i > 0 && !row)));
 };
 byId("file").onchange = () => { byId("code").value = ""; };
@@ -171,7 +171,7 @@ byId("code").oninput = () => { byId("file").value = ""; };
 byId("apply").onclick = async () => {
   const slot = Number(byId("target").value);
   const file = byId("file").files[0];
-  if (file && file.size > SolZStore.fileLimit) return message("File terlalu besar.");
+  if (file && file.size > saves.fileLimit) return message("File terlalu besar.");
   let bytes;
   await runAction(async () => {
     const text = file ? await file.text() : byId("code").value.trim();

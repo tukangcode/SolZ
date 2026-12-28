@@ -119,6 +119,76 @@ class Pack(unittest.TestCase):
             z.writestr("cartridges/test.gb", gb())
         self.assertIn("Multiple launchers", self.cli("check", self.zip, fail=True))
 
+    def test_ps1_rejects_invalid_images_and_unsafe_tracks(self):
+        for ext, data in [("chd", b"MComprHD"), ("iso", bytes(2048)),
+                          ("exe", b"PS-X EXE" + bytes(2040)), ("ps1", b"")]:
+            path = self.root / ("bad." + ext)
+            path.write_bytes(data)
+            self.cli("check", path, fail=True)
+        path = self.game / "disc.cue"
+        (self.root / "private.bin").write_bytes(bytes(2352))
+        for filename in ("../private.bin", r"..\private.bin", "/private.bin",
+                         "C:outside.bin", "track.exe", "absent.bin", ".hidden.bin"):
+            path.write_text(f'FILE "{filename}" BINARY\n TRACK 01 MODE2/2352\n INDEX 01 00:00:00\n')
+            self.cli("check", path, fail=True)
+        path.write_text('FILE "track.bin" BINARY\n TRACK 01 MODE2/2352\n INDEX 01 00:00:00\n')
+        track = self.game / "track.bin"
+        track.write_bytes(bytes(2352))
+        self.assertIn("ISO 9660", self.cli("check", path, fail=True))
+        if os.name != "nt":
+            track.unlink()
+            track.symlink_to(self.root / "private.bin")
+            self.assertIn("unsafe", self.cli("check", path, fail=True))
+
+    @unittest.skipUnless((ROOT / "node_modules/.solz").is_dir(), "Run python retro_pack.py first")
+    def test_ps1_disc_and_exe(self):
+        sys.path.insert(0, str(ROOT))
+        from examples.ps1 import disc, raw_track
+        from struct import pack_into
+        exe = bytearray(4096)
+        exe[:8] = b"PS-X EXE"
+        pack_into("<IIII", exe, 16, 0x80010000, 0, 0x80010000, 2048)
+        program = self.root / "demo.EXE"
+        program.write_bytes(exe)
+        iso = self.root / "game.iso"
+        iso.write_bytes(disc(exe))
+        cue = self.game / "my disc.cue"
+        cue.write_text('FILE "Track A.bin" BINARY\n TRACK 01 MODE2/2352\n INDEX 01 00:00:00\n'
+                       'FILE "sound.bin" BINARY\n TRACK 02 AUDIO\n INDEX 01 00:00:00\n')
+        data = raw_track(iso.read_bytes())
+        track = self.game / "Track A.bin"
+        track.write_bytes(data)
+        (self.game / "sound.bin").write_bytes(bytes(2352))
+        (self.game / "unused.bin").write_bytes(b"not part of this game")
+        with ZipFile(self.zip, "w") as z:
+            z.writestr("disc/solz.json", '{"entry":"my disc.cue"}')
+            for p in self.game.glob("*"):
+                if p != self.page:
+                    z.write(p, "disc/" + p.name)
+            z.writestr("disc/some.exe", exe)
+        self.cli("pack", cue, self.zip, iso, program, "--zims", ZIMS, "-o", self.output)
+        a = Archive(str(self.output))
+
+        def read(path):
+            return bytes(a.get_entry_by_path(path).get_item().content)
+
+        manifest = json.loads(read("manifest.json"))
+        self.assertEqual(manifest["format"], "solz-5")
+        self.assertEqual([g["kind"] for g in manifest["games"]], ["ps1"] * 4)
+        for folder in ["games/g001/", "games/g002/"]:
+            self.assertIn(b'FILE "track01.bin"', read(folder + "game.cue"))
+            self.assertEqual(read(folder + "track01.bin"), data)
+            self.assertEqual(read(folder + "track02.bin"), bytes(2352))
+            self.assertFalse(a.has_entry_by_path(folder + "unused.bin"))
+            self.assertFalse(a.has_entry_by_path(folder + "some.exe"))
+        self.assertEqual(read("games/g003/game.iso"), iso.read_bytes())
+        self.assertEqual(read("games/g004/game.exe"), exe)
+        self.assertTrue(read("retro/cores/pcsx_rearmed-legacy-wasm.data"))
+        self.assertTrue(read("retro/fflate.js"))
+        self.assertFalse(a.has_entry_by_path("retro/cores/mgba-legacy-wasm.data"))
+        self.assertEqual(track.read_bytes(), data)
+        self.assertIn("Track A.bin", cue.read_text())
+
     def test_mgba_validation(self):
         sys.path.insert(0, str(ROOT))
         from examples.lagoon import gbc

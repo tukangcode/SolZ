@@ -4,6 +4,7 @@
 // Reads and writes use the same portable representation as .solzsave files.
 class SolZStore {
   static limit = 2 * 1024 * 1024;
+  static ps1Size = 0x440018; // PCSX ReARMed 4.2.3, including RetroArch framing
   static fileLimit = 4 * Math.ceil(SolZStore.limit / 3) + 1024;
   static crcTable = Uint32Array.from({length:256}, (_, n) => {
     for (let i = 0; i < 8; i++) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0);
@@ -14,6 +15,8 @@ class SolZStore {
     this.rom = digest;
     this.core = core;
     this.engine = engine;
+    this.ps1 = core === "pcsx_rearmed";
+    this.fileLimit = this.ps1 ? 6 * 1024 * 1024 : SolZStore.fileLimit;
     this.prefix = "solz:v1:" + [engine, core, digest].join(":") + ":";
     this.slots = [null, null, null, null];
     this.db = null;
@@ -33,14 +36,17 @@ class SolZStore {
   }
 
   // The pinned cores serialize RetroArch v1 with one aligned MEM block.
-  static validate(state) {
-    if (!(state instanceof Uint8Array) || state.length < 32 || state.length > SolZStore.limit ||
+  validate(state) {
+    if (!(state instanceof Uint8Array) || state.length < 32 ||
+        (this.ps1 ? state.length !== SolZStore.ps1Size ||
+          String.fromCharCode(...state.subarray(16,20)) !== "STv4" : state.length > SolZStore.limit) ||
         String.fromCharCode(...state.subarray(0, 12)) !== "RASTATE\x01MEM " ||
         String.fromCharCode(...state.subarray(-8)) !== "END \0\0\0\0") {
       throw Error("Format snapshot tidak didukung.");
     }
     const size = new DataView(state.buffer, state.byteOffset).getUint32(12, true);
-    if (24 + Math.ceil(size / 8) * 8 !== state.length) throw Error("Ukuran snapshot tidak cocok.");
+    if (24 + Math.ceil(size / 8) * 8 !== state.length || (this.ps1 && size !== 0x440000))
+      throw Error("Ukuran snapshot tidak cocok.");
   }
 
   static base64(state) {
@@ -61,19 +67,21 @@ class SolZStore {
   }
 
   encode(state, time = Date.now()) {
-    SolZStore.validate(state);
-    const data = SolZStore.base64(state);
+    this.validate(state);
+    // Keep synchronous pagehide saves. The uncompressed PS1 state alone
+    // exceeds common localStorage quotas after base64 encoding.
+    const data = SolZStore.base64(this.ps1 ? fflate.deflateSync(state, {level:1}) : state);
     const crc = SolZStore.checksum(this.prefix + time + ":" + data);
-    return JSON.stringify({format:"solzsave", version:1, rom:this.rom, core:this.core,
+    return JSON.stringify({format:"solzsave", version:this.ps1 ? 2 : 1, rom:this.rom, core:this.core,
       engine:this.engine, time, data, crc});
   }
 
   decode(text) {
-    if (typeof text !== "string" || text.length > SolZStore.fileLimit)
+    if (typeof text !== "string" || text.length > this.fileLimit)
       throw Error("Ukuran file tidak didukung.");
     let value;
     try { value = JSON.parse(text); } catch { throw Error("File simpanan tidak terbaca."); }
-    if (!value || value.format !== "solzsave" || value.version !== 1)
+    if (!value || value.format !== "solzsave" || value.version !== (this.ps1 ? 2 : 1))
       throw Error("Versi file simpanan tidak didukung.");
     if (value.rom !== this.rom || value.core !== this.core)
       throw Error("Simpanan ini untuk kartrid lain.");
@@ -83,8 +91,13 @@ class SolZStore {
         typeof data !== "string" || data.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) ||
         SolZStore.checksum(this.prefix + time + ":" + data) !== crc)
       throw Error("Simpanan rusak atau tidak lengkap.");
-    const state = SolZStore.bytes(data);
-    SolZStore.validate(state);
+    let state = SolZStore.bytes(data);
+    if (this.ps1) {
+      // Bound inflation and reserve a sentinel byte to detect excess output.
+      try { state = fflate.inflateSync(state, {out:new Uint8Array(SolZStore.ps1Size+1)}); }
+      catch { throw Error("Simpanan PS1 rusak."); }
+    }
+    this.validate(state);
     return {time, state};
   }
 

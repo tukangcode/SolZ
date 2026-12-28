@@ -1,4 +1,46 @@
-# SolZ · NES, Game Boy, GBC, GBA, DOS, Flash & HTML5
+# SolZ · PS1, NES, Game Boy, GBC, GBA, DOS, Flash & HTML5
+
+## Phase 5 · PlayStation 1 eksperimental
+
+[Unduh solz-phase5.zim](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase5.zim) · [SHA-256](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase5.zim.sha256) · [Kode game](examples/neon.c) · [Pembuat CD](examples/ps1.py)
+
+Buka **Orbit Arcade 5 → Puncak Neon → Mainkan** di Kiwix. Demo ini menjalankan program MIPS dari CD virtual CHD melalui PCSX ReARMed. Gambar, gerakan dan efek suara dihasilkan program PS1. Tidak perlu mengunduh ROM atau BIOS. Sun Circuit dan Pasang Surut ikut disertakan sebagai pembanding HTML5.
+
+- Ambil rute melewati tiap petak paling banyak sekali. Nyalakan keempat sudut dengan **×**. **○** membatalkan langkah terakhir dan **Start** mengulang.
+- Papan berbentuk belah ketupat. Panah atas mengarah serong kanan atas, kanan menuju kanan bawah, bawah menuju kiri bawah dan kiri menuju kiri atas.
+- Pada keyboard gunakan tombol panah, **Z / X** untuk × / ○, **A / S** untuk □ / △, **Q / E** untuk L1 / R1, **W / R** untuk L2 / R2, Shift untuk Select dan Enter untuk Start.
+- Untuk menguji simpanan, nyalakan satu sudut, buka **Simpanan → Slot 1 → Simpan**, lalu kembali ke koleksi. Buka lagi dan pilih **Lanjutkan**. Coba juga ekspor dan impor file `.solzsave`. Lihat petunjuk simpanan di bawah sebelum pindah perangkat.
+- Jika WebView gagal menjalankan game, coba Kiwix Serve dan Chrome dengan WebGL aktif. Catat versi Kiwix, perangkat, apakah robot bisa bergerak dan bersuara, serta hasil simpan dan muat.
+
+### Mengemas game PS1 sendiri
+
+Ikuti instalasi Python, ZIMS, npm dan `python retro_pack.py` pada bagian berikut. Gunakan hanya file tepercaya yang boleh Anda kemas. Contoh satu game per input berikut memakai nama file ilustrasi.
+
+```sh
+python solz.py check "Disc 1.cue" homebrew.exe --strict
+python solz.py pack "Disc 1.cue" demo.chd --zims ../ZIMS-solz -o ps1.zim
+```
+
+| Input | Ketentuan fase ini |
+| --- | --- |
+| CHD | v5 mandiri, CD dengan trek pertama MODE2_RAW. Demo memakai kompresi cdzl. |
+| CUE + BIN | Pilih CUE. Semua BIN harus ada di folder yang sama dengan nama persis seperti di CUE. Trek pertama MODE2/2352 dengan INDEX 01 pada 00:00:00. Trek berikutnya boleh AUDIO biner. |
+| ISO | Data ISO 9660 dengan sektor 2048 byte. ISO tidak membawa trek audio terpisah. |
+| EXE | Program dengan header PS-X EXE. EXE DOS tetap menggunakan jalur DOS. |
+
+Folder atau ZIP dengan beberapa game perlu `solz.json`, misalnya `{"entry":"game.cue","title":"Demo"}`. Pemeriksaan struktur file tidak menjamin kompatibilitas. Dukungan saat ini mencakup satu CD per game, kontrol digital dan BIOS emulasi (HLE). BIOS eksternal, penggantian disc, analog serta impor kartu memori PS1 belum tersedia. Belum diuji dengan game komersial, trek CD audio asli, atau disc besar di perangkat Android. Batas input disc 1 GiB. Player membaca berkas secara bertahap jika didukung pembaca, tetapi semua data disc tetap berada di RAM selama bermain.
+
+Simpanan PS1 menggunakan snapshot terkompresi DEFLATE dalam `.solzsave` v2. Satu snapshot PCSX berukuran 4.25 MiB sebelum kompresi. Isi CUE yang dinormalisasi beserta ukuran dan isi semua trek menentukan identitas simpanan. Beralih dari CUE ke CHD atau mengompresi ulang CHD dapat mengubah identitas. Ekspor cadangan sebelum mengganti ZIM. Ukuran simpanan bergantung pada game dan kuota perangkat.
+
+### Membangun demo PS1
+
+Untuk membuat ulang Puncak Neon dari source setelah instalasi dependensi SolZ, gunakan Linux dengan GCC MIPS little-endian, GNU binutils dan chdman. Alat ini hanya diperlukan saat membangun demo. Pengujian browser juga memerlukan Playwright, Chrome dan Kiwix Serve.
+
+```sh
+sudo apt-get install gcc-mipsel-linux-gnu binutils-mipsel-linux-gnu mame-tools
+python examples/demo.py --ps1 --zims ../ZIMS-solz
+python tests/smoke.py --ps1 --chrome "$(command -v google-chrome)"
+```
 
 ## Phase 4.2 · Game Boy Color dan Game Boy Advance
 
@@ -223,4 +265,4 @@ python -m playwright install chromium
 python tests/smoke.py --collection
 ```
 
-The [workflow](.github/workflows/phase0.yml) checks the [Phase 0 probe](PHASE0.md), Phases 1 through 4.2 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, console wins and restarts, emulator audio buffers, mute, save restoration, backup export and import, three DOS missions, HTML5 saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. Kiwix toolbar scroll reads during navigation and a first iframe load before viewer.js initializes are logged separately. The latter requires a working viewer callback and a loaded archive in the iframe by the end of the test. Native Kiwix apps and physical mobile hardware need separate validation.
+The [workflow](.github/workflows/phase0.yml) checks the [Phase 0 probe](PHASE0.md), Phases 1 through 5 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, console wins and restarts, emulator audio buffers, mute, save restoration, backup export and import, three DOS missions, HTML5 saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. Kiwix toolbar scroll reads during navigation and a first iframe load before viewer.js initializes are logged separately. The latter requires a working viewer callback and a loaded archive in the iframe by the end of the test. Native Kiwix apps and physical mobile hardware need separate validation.

@@ -89,7 +89,7 @@ def play(browser, base, mobile, zim):
     label = "touch" if mobile else "desktop"
     try:
         page.goto(base + "/content/" + zim.stem + "/")
-        if zim.stem == "solz-phase4-2":
+        if zim.stem in ("solz-phase4-2", "solz-phase5"):
             from retro_play import retro_play
             retro_play(page, base, zim, mobile, requests)
             verify_browser()
@@ -175,6 +175,9 @@ def run(args):
     if args.retro:
         zim = ROOT / "dist/solz-phase4-2.zim"
         wasm = "/games/g005/flip.wasm"
+    if args.ps1:
+        zim = ROOT / "dist/solz-phase5.zim"
+        wasm = "/games/g002/flip.wasm"
     with zim.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     with socket.socket() as sock:
@@ -197,7 +200,7 @@ def run(args):
             raise TimeoutError("kiwix-serve did not return the module")
         with sync_playwright() as p:
             browser = p.chromium.launch(executable_path=args.chrome,
-                                        args=["--enable-unsafe-swiftshader"] if args.retro else [])
+                                        args=["--enable-unsafe-swiftshader"] if args.retro or args.ps1 else [])
             try:
                 for mobile in (False, True):
                     play(browser, base, mobile, zim)
@@ -222,4 +225,5 @@ if __name__ == "__main__":
     parser.add_argument("--flash", action="store_true")
     parser.add_argument("--dos", action="store_true")
     parser.add_argument("--retro", action="store_true")
+    parser.add_argument("--ps1", action="store_true")
     run(parser.parse_args())
