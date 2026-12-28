@@ -74,7 +74,7 @@ def play(browser, base, mobile, zim):
     label = "touch" if mobile else "desktop"
     try:
         page.goto(base + "/content/" + zim.stem + "/")
-        if zim.stem == "solz-phase3":
+        if zim.stem == "solz-phase3-input":
             from dos_play import dos_play
             dos_play(page, base, zim, mobile, requests)
             assert not errors, errors
@@ -150,7 +150,7 @@ def run(args):
         zim = ROOT / "dist/solz-phase2.zim"
         wasm = "/games/g002/flip.wasm"
     if args.dos:
-        zim = ROOT / "dist/solz-phase3.zim"
+        zim = ROOT / "dist/solz-phase3-input.zim"
         wasm = "/dos/wdosbox.wasm"
     with zim.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()

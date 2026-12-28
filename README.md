@@ -2,17 +2,17 @@
 
 ## Phase 3 · Coba di Android
 
-[Unduh solz-phase3.zim](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase3.zim) · [SHA-256](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase3.zim.sha256) · [Kode sumber js-dos](https://github.com/js-dos/emulators/tree/v8.5.3)
+[Unduh solz-phase3-input.zim](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase3-input.zim) · [SHA-256](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase3-input.zim.sha256) · [Kode sumber js-dos](https://github.com/js-dos/emulators/tree/v8.5.3)
 
 1. Buka arsip di Kiwix. Coba mode pesawat. Periksa apakah tiga sampul tampil tanpa refresh.
-2. Pilih **Kargo Bulan** lalu ketuk **Mainkan**. Tombol arah menggerakkan rover. Dorong peti kuning sampai ke berlian hijau dalam tiga misi.
-3. **Spasi** mengulang misi yang sedang dimainkan. **Enter** memulai lagi setelah menang. **Jeda** menghentikan permainan sementara. **Muat ulang** menghapus sesi DOS.
-4. Kembali ke **Koleksi** dan coba **Sun Circuit** serta **Pasang Surut**. Demo Flash tetap tersedia di Phase 2.
+2. Pilih **Kargo Bulan** lalu ketuk **Mainkan**. Dorong peti kuning ke berlian hijau. Pakai tombol arah di layar atau keyboard fisik, atau klik kiri maupun ketuk petak di samping rover (atas, bawah, kiri, kanan).
+3. **Esc** atau klik kanan membatalkan satu langkah dalam misi saat ini. **Spasi** mengulang misi. Setelah menang, tekan **Enter** atau ketuk papan untuk bermain lagi. **Jeda** menghentikan permainan sementara. **Muat ulang** menghapus sesi DOS.
+4. Jika tombol terasa tertahan, ketuk **Jeda** lalu **Lanjut** untuk melepas input tanpa mengulang misi. Kembali ke **Koleksi** dan coba **Sun Circuit** serta **Pasang Surut**. Demo Flash tetap tersedia di Phase 2.
 
-Kargo Bulan adalah [game DOS orisinal](examples/kargo.s) yang berjalan lewat DOSBox dari js-dos. Seluruh berkas untuk bermain tersedia di ZIM. Dukungan aplikasi Android masih perlu diuji di perangkat asli. Jika layar kosong atau pemuatan gagal, catat versi Kiwix, Android dan pesan yang muncul. Pembanding di Chrome dengan Kiwix Serve pada perangkat yang sama tersedia di [Orbit Arcade](http://127.0.0.1:8080/content/solz-phase3/) setelah menjalankan perintah berikut.
+Kargo Bulan adalah [game DOS orisinal](examples/kargo.s) yang berjalan lewat DOSBox dari js-dos. Seluruh berkas untuk bermain tersedia di ZIM. Dukungan aplikasi Android masih perlu diuji di perangkat asli. Jika layar kosong atau pemuatan gagal, catat versi Kiwix, Android dan pesan yang muncul. Pembanding di Chrome dengan Kiwix Serve pada perangkat yang sama tersedia di [Orbit Arcade](http://127.0.0.1:8080/content/solz-phase3-input/) setelah menjalankan perintah berikut.
 
 ```sh
-kiwix-serve --address=127.0.0.1 --port=8080 solz-phase3.zim
+kiwix-serve --address=127.0.0.1 --port=8080 solz-phase3-input.zim
 ```
 
 ### DOS packaging
@@ -29,7 +29,8 @@ python solz.py pack GAME.COM puzzle.jsdos examples/tide --zims ../ZIMS-solz -o a
 
 - Use a standalone COM, real-mode MZ EXE, or a self-contained .jsdos ZIP with `.jsdos/dosbox.conf` and an [autoexec] section. For games with data files use a folder or ZIP. Set `{"entry":"BIN/START.BAT"}` in solz.json to choose a launcher. Generated launch commands require DOS 8.3 names with letters, digits, underscores or hyphens. For custom mounting and CPU settings use a preconfigured .jsdos. Only the contents of that bundle will be mounted.
 - Each bundle is limited to 128 MiB compressed and expanded, and 20,000 entries including configuration. Use small games on phones. The browser loads the entire bundle and DOSBox uses additional memory. The packager never executes a DOS program on the build host. Validation checks structure only. Use trusted games. The DOS page permits JavaScript evaluation for the local js-dos loader.
-- DOS changes are session-only. Keyboard support covers arrows, letters, digits, Enter, Space, Backspace, Escape and left modifiers. Games requiring a mouse, other keys, networking, CD audio or persistent saves may be unsuitable.
+- DOS changes are session-only. The player forwards physical arrows, letters, digits, Enter, Space, Backspace, Escape, function keys, navigation keys and modifiers. Browser or OS shortcuts can take priority. The on-screen pad sends DOS keystrokes. Games define their own bindings, so Escape can still exit another game.
+- The canvas forwards absolute pointer coordinates and left, right and middle mouse buttons. A tap acts as a left click. A game must use the DOS mouse driver to respond. Games requiring relative mouse capture, other keys, networking, CD audio or persistent saves may be unsuitable.
 - `python examples/demo.py --dos --flash` builds `dist/solz-mixed.zim` with all three formats. Each emulator is shared across games and loaded only on demand. The Phase 3 download omits Ruffle to keep it small.
 - DOS collections contain the unmodified DOSBox backend from [js-dos emulators 8.5.3](https://github.com/js-dos/emulators/tree/v8.5.3) under GPL v2. See [source and build references](dos/SOURCES.txt) and the license in `dos/LICENSE.txt` inside the ZIM.
 

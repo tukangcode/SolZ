@@ -58,24 +58,80 @@ function key(id, code, down) {
     if (Number(button.dataset.key) === code) button.classList.toggle("down", down);
 }
 
+// The DOS mouse uses normalized coordinates and left, right, middle buttons.
+// Track the owner so another finger on the pad cannot release a drag.
+let mouseOwner = null, mouseButtons = 0;
+function setMouseButtons(mask) {
+  for (let i = 0; i < 3; i++) {
+    const bit = 1 << i;
+    if ((mouseButtons ^ mask) & bit) ci.sendMouseButton(i, !!(mask & bit));
+  }
+  mouseButtons = mask;
+}
+
+function releaseMouse() {
+  setMouseButtons(0);
+  mouseOwner = null;
+}
+
+function mouse(event) {
+  if (!ci || paused || (mouseOwner !== null && mouseOwner !== event.pointerId)) return;
+  if (event.type === "pointerdown") {
+    if (!(event.buttons & 7)) return;
+    event.preventDefault();
+    canvas.setPointerCapture(event.pointerId);
+    mouseOwner = event.pointerId;
+  }
+  if (mouseOwner === null && (event.buttons || event.pointerType === "touch")) return;
+  const rect = canvas.getBoundingClientRect();
+  const clamp = value => Math.max(0, Math.min(1, value));
+  ci.sendMouseMotion(clamp((event.clientX - rect.left) / rect.width),
+                     clamp((event.clientY - rect.top) / rect.height));
+  setMouseButtons(event.buttons & 7);
+  if (event.type === "pointerup") mouseOwner = null;
+}
+canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = mouse;
+canvas.onpointercancel = canvas.onlostpointercapture = event => {
+  if (mouseOwner === event.pointerId) releaseMouse();
+};
+canvas.oncontextmenu = event => event.preventDefault();
+
 function release() {
+  releaseMouse();
   for (const id of [...pressed.keys()]) key(id, 0, false);
 }
 
 for (const button of buttons) {
   button.onpointerdown = event => {
     event.preventDefault();
+    // A WebView can reuse a pointer ID after an interrupted gesture.
+    key(event.pointerId, 0, false);
     button.setPointerCapture(event.pointerId);
     key(event.pointerId, Number(button.dataset.key), true);
   };
-  button.onpointerup = button.onpointercancel = button.onlostpointercapture =
-    event => key(event.pointerId, 0, false);
+  button.onlostpointercapture = event => key(event.pointerId, 0, false);
   button.oncontextmenu = event => event.preventDefault();
 }
+for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, event => {
+  key(event.pointerId, 0, false);
+  if (mouseOwner === event.pointerId) releaseMouse();
+});
 const codes = {ArrowUp:265, ArrowDown:264, ArrowLeft:263, ArrowRight:262,
-  Space:32, Escape:256, Enter:257, Backspace:259, ControlLeft:341, AltLeft:342, ShiftLeft:340};
+  Space:32, Escape:256, Enter:257, Backspace:259, ControlLeft:341, AltLeft:342, ShiftLeft:340,
+  ControlRight:345, AltRight:346, ShiftRight:344, Insert:260, Delete:261,
+  PageUp:266, PageDown:267, Home:268, End:269};
+for (let i = 1; i <= 12; i++) codes["F" + i] = 289 + i;
 for (const type of ["keydown","keyup"]) window.addEventListener(type, event => {
-  if (!ci || paused || event.metaKey) return;
+  if (!ci || paused || (event.metaKey && type === "keydown")) return;
+  // Recover from a lost physical modifier keyup on focus changes.
+  if (type === "keydown") {
+    for (const mod of ["Alt", "Control", "Shift"]) {
+      if (event.getModifierState(mod)) continue;
+      for (const side of ["Left", "Right"]) {
+        if (pressed.has(mod + side)) key(mod + side, 0, false);
+      }
+    }
+  }
   const code = codes[event.code] || (/^(Digit[0-9]|Key[A-Z])$/.test(event.code)
     ? event.code.slice(-1).charCodeAt(0) : 0);
   if (code) {

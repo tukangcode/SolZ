@@ -7,11 +7,14 @@ _start:
     cld
     mov ax, 0x13
     int 0x10
+    xor ax, ax
+    int 0x33
     push 0xa000
     pop es
 restart:
     mov byte ptr [stage], 0
 load:
+    mov word ptr [previous], 0
     movzx ax, byte ptr [stage]
     imul ax, ax, 70
     add ax, offset boards
@@ -71,10 +74,13 @@ cell:
     cmp bx, 70
     jb cell
 key:
+    mov ah, 1
+    int 0x16
+    jz mouse
     xor ah, ah
     int 0x16
     cmp al, 27
-    je quit
+    je undo
     cmp al, 32
     je load
     mov dx, -10
@@ -89,12 +95,51 @@ key:
     mov dx, 1
     cmp ah, 77
     jne key
+    jmp move
+
+# INT 33h function 5 retains even a quick tap between two polls.
+# In mode 13h the mouse reports x in 640 units, y in 200.
+mouse:
+    mov ax, 5
+    mov bx, 1
+    int 0x33
+    test bx, bx
+    jnz undo
+    mov ax, 5
+    xor bx, bx
+    int 0x33
+    test bx, bx
+    jnz click
+    hlt
+    jmp key
+click:
+    sub dx, 22
+    cmp dx, 168
+    jae key
+    shr cx, 6
+    mov ax, dx
+    mov bl, 24
+    div bl
+    mov bl, 10
+    mul bl
+    add ax, cx
+    sub ax, [robot]
+    mov dx, ax
+    cmp dx, 1
+    je move
+    cmp dx, -1
+    je move
+    cmp dx, 10
+    je move
+    cmp dx, -10
+    jne key
 move:
     mov si, [base]
     mov bx, [robot]
     add bx, dx
     cmp byte ptr [si+bx], '#'
     je key
+    mov cx, [cargo]
     cmp bx, [cargo]
     jne walk
     add bx, dx
@@ -104,7 +149,19 @@ move:
     cmp byte ptr [si+bx], '*'
     je delivered
 walk:
+    mov ax, [robot]
+    mov [previous], ax
+    mov [oldcargo], cx
     add [robot], dx
+    jmp draw
+undo:
+    mov ax, [previous]
+    test ax, ax
+    jz key
+    mov [robot], ax
+    mov ax, [oldcargo]
+    mov [cargo], ax
+    mov word ptr [previous], 0
     jmp draw
 delivered:
     inc byte ptr [stage]
@@ -121,17 +178,22 @@ delivered:
     mov dx, 0x0e09
     call text
 again:
+    mov ax, 5
+    xor bx, bx
+    int 0x33
+    test bx, bx
+    jnz restart
+    mov ah, 1
+    int 0x16
+    jnz 1f
+    hlt
+    jmp again
+1:
     xor ah, ah
     int 0x16
     cmp al, 13
     je restart
-    cmp al, 27
-    jne again
-quit:
-    mov ax, 3
-    int 0x10
-    mov ax, 0x4c00
-    int 0x21
+    jmp again
 
 # BIOS teletype at DH,DL.
 text:
@@ -182,6 +244,8 @@ stage: .byte 0
 base: .word 0
 cargo: .word 0
 robot: .word 0
+previous: .word 0
+oldcargo: .word 0
 boards:
     .ascii "##########","#........#","#...##...#","#.R.C..*.#","#.#...#..#","#........#","##########"
     .ascii "##########","#...##...#","#......*.#","#...#....#","#..C..##.#","#..R.....#","##########"

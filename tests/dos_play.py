@@ -32,13 +32,17 @@ def dos_play(page, base, zim, mobile, requests):
     canvas = root.locator("canvas")
     assert canvas.evaluate("c => c.ownerDocument.documentElement.scrollWidth <= c.ownerDocument.defaultView.innerWidth")
 
-    def wait_pixel(x, y, green=False):
+    def wait_pixel(x, y, color="white"):
         end = time.monotonic() + 10
         while time.monotonic() < end:
             rgb = canvas.evaluate("""(c, [x, y]) =>
                 Array.from(c.getContext('2d').getImageData(x,y,1,1).data).slice(0,3)""", [x, y])
-            is_green = rgb[1] > 120 and rgb[0] < 30 and rgb[2] < 30
-            if (green and is_green) or (not green and min(rgb) > 230):
+            match = {
+                "white": min(rgb) > 230,
+                "green": rgb[1] > 120 and rgb[0] < 30 and rgb[2] < 30,
+                "yellow": min(rgb[:2]) > 230 and rgb[2] < 120,
+            }
+            if match[color]:
                 return
             page.wait_for_timeout(35)
         raise AssertionError(f"Unexpected VGA pixel at {x},{y}: {rgb}")
@@ -48,7 +52,8 @@ def dos_play(page, base, zim, mobile, requests):
 
     def press(key):
         codes = {"U": ("ArrowUp", 265), "D": ("ArrowDown", 264), "L": ("ArrowLeft", 263),
-                 "R": ("ArrowRight", 262), "S": ("Space", 32), "E": ("Enter", 257)}
+                 "R": ("ArrowRight", 262), "S": ("Space", 32), "E": ("Enter", 257),
+                 "Esc": ("Escape", 256), "Alt": ("AltLeft", 342)}
         name, code = codes[key]
         if mobile:
             root.locator(f'[data-key="{code}"]').tap()
@@ -57,6 +62,45 @@ def dos_play(page, base, zim, mobile, requests):
 
     rover(2, 3)
     page.screenshot(path=Path(zim).parent / f"dos-{label}.png", full_page=True)
+    # Esc used to exit DOS and leave the last rendered frame on the page.
+    press("Esc")
+    press("Alt")
+    press("R")
+    rover(3, 3)
+    press("Esc")
+    rover(2, 3)
+    press("Alt")
+    press("R")
+    rover(3, 3)
+
+    # A real INT 33h mouse press should push the crate from column 4 to 5.
+    rect = canvas.bounding_box()
+    x = rect["x"] + rect["width"] * 4.5 / 10
+    y = rect["y"] + rect["height"] * 106 / 200
+    if mobile:
+        page.touchscreen.tap(x, y)
+    else:
+        page.mouse.click(x, y)
+    rover(4, 3)
+    if mobile:
+        press("Esc")
+    else:
+        page.mouse.click(x, y, button="right")
+    rover(3, 3)
+    wait_pixel(4 * 32 + 8, 3 * 24 + 26, "yellow")
+    press("R")
+    rover(4, 3)
+    wait_pixel(5 * 32 + 8, 3 * 24 + 26, "yellow")
+    press("S")
+    rover(2, 3)
+
+    alt = root.locator('[data-key="342"]')
+    if not mobile:
+        page.keyboard.down("AltLeft")
+        expect(alt).to_have_class("down")
+        canvas.evaluate("c => c.ownerDocument.defaultView.dispatchEvent(new Event('blur'))")
+        expect(alt).not_to_have_class("down")
+        page.keyboard.up("AltLeft")
     pause = root.locator("#pause")
     activate(pause)
     expect(pause).to_have_text("Lanjut")
@@ -78,7 +122,7 @@ def dos_play(page, base, zim, mobile, requests):
         press(moves[-1])
         if following:
             rover(*following)
-    wait_pixel(0, 0, green=True)
+    wait_pixel(0, 0, "green")
     press("E")
     rover(2, 3)
     for asset in ("game.jsdos", "dos/emulators.js", "dos/wdosbox.js", "dos/wdosbox.wasm"):
@@ -87,4 +131,4 @@ def dos_play(page, base, zim, mobile, requests):
     activate(root.locator("header a"))
     activate(cards.nth(1))
     expect(root.locator("#wasm")).to_have_attribute("data-status", "lulus")
-    print(label, "passed: DOSBox, 3 deliveries, pause, reset, replay, HTML5, 0 external requests")
+    print(label, "passed: DOSBox, Esc/Alt recovery, mouse/tap, 3 deliveries, pause, reset, replay, HTML5, 0 external requests")

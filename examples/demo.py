@@ -50,10 +50,10 @@ def demo(zims, flash=False, dos=False):
             copyfile(ROOT / "examples/kargo.svg", kargo / "cover.svg")
             (kargo / "solz.json").write_text(json.dumps({
                 "title": "Kargo Bulan", "entry": "KARGO.COM", "cover": "cover.svg",
-                "description": "Dorong peti kuning ke berlian hijau. Spasi untuk mengulang.",
+                "description": "Dorong peti ke berlian hijau dengan panah atau ketuk petak di sebelah rover. Esc membatalkan satu langkah. Spasi mengulang misi.",
             }), encoding="utf8")
             games.insert(0, kargo)
-            output = "solz-mixed.zim" if flash else "solz-phase3.zim"
+            output = "solz-mixed.zim" if flash else "solz-phase3-input.zim"
         subprocess.run([sys.executable, ROOT / "solz.py", "pack", *games,
                         "--zims", zims, "--title", "Orbit Arcade", "--strict", "--force",
                         "-o", ROOT / "dist" / output], check=True)
