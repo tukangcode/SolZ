@@ -1,4 +1,4 @@
-"""Build a collection of original HTML5 and optional Flash and DOS games."""
+"""Build a collection of original HTML5 and optional console, Flash and DOS games."""
 import argparse
 import json
 from pathlib import Path
@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from build import FLIP, ASSETS
 
 
-def demo(zims, flash=False, dos=False):
+def demo(zims, flash=False, dos=False, retro=False):
     with TemporaryDirectory() as temp:
         sun = Path(temp) / "Sun Circuit"
         sun.mkdir()
@@ -54,6 +54,10 @@ def demo(zims, flash=False, dos=False):
             }), encoding="utf8")
             games.insert(0, kargo)
             output = "solz-mixed.zim" if flash else "solz-phase3-input.zim"
+        if retro:
+            from cartridges import export
+            games[:0] = export(Path(temp))
+            output = "solz-all.zim" if flash or dos else "solz-phase4.zim"
         subprocess.run([sys.executable, ROOT / "solz.py", "pack", *games,
                         "--zims", zims, "--title", "Orbit Arcade", "--strict", "--force",
                         "-o", ROOT / "dist" / output], check=True)
@@ -64,5 +68,6 @@ if __name__ == "__main__":
     parser.add_argument("--zims", type=Path, default=ROOT.parent / "ZIMS")
     parser.add_argument("--flash", action="store_true")
     parser.add_argument("--dos", action="store_true")
+    parser.add_argument("--retro", action="store_true")
     args = parser.parse_args()
-    demo(args.zims, args.flash, args.dos)
+    demo(args.zims, args.flash, args.dos, args.retro)

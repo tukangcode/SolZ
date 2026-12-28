@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="id"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' blob: 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
+<title>$title · SolZ</title>
+<link rel="stylesheet" href="../../retro/emulator.css">
+<link rel="stylesheet" href="../../retro/player.css">
+<script defer src="../../retro/player.js"></script>
+</head>
+<body data-core="$core" data-rom="$rom">
+<main>
+<header><a href="../../index.html">← Koleksi</a><strong>SolZ / $kind</strong></header>
+<h1>$title</h1>
+<div class="screen"><div id="game"></div><button id="start">▶ Mainkan</button></div>
+<section>
+<div class="line"><span role="status">Siap dimainkan</span><button id="pause" disabled>Jeda</button><button id="reset">Muat ulang</button></div>
+<div class="pad">
+<div class="cross">
+<button data-id="4" aria-label="Atas">▲</button>
+<button data-id="6" aria-label="Kiri">◀︎</button>
+<button data-id="7" aria-label="Kanan">▶︎</button>
+<button data-id="5" aria-label="Bawah">▼</button>
+</div>
+<div class="action">
+<button data-id="0">B</button><button data-id="8">A</button>
+</div>
+</div>
+<div class="system"><button data-id="2">Select</button><button data-id="3">Start</button></div>
+</section>
+<footer><p>$description</p>
+Panah · Z = B · X = A · Shift = Select · Enter = Start<br>
+<a href="../../retro/SOURCES.txt">EmulatorJS 4.2.3 dan sumber</a></footer>
+</main>
+</body></html>

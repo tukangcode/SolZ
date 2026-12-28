@@ -1,4 +1,38 @@
-# SolZ · DOS, Flash & HTML5
+# SolZ · NES, Game Boy, DOS, Flash & HTML5
+
+## Phase 4 · Coba di Android
+
+[Unduh solz-phase4.zim](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase4.zim) · [SHA-256](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase4.zim.sha256) · [Sumber emulator](retro/SOURCES.txt)
+
+Buka ZIM di Kiwix, aktifkan mode pesawat, pilih sampul dan ketuk **Mainkan**. Coba tombol arah di layar atau keyboard. Kedua demo konsol dibuat khusus untuk SolZ dan tidak memakai suara atau BIOS eksternal.
+
+| Game | Tujuan | Ulang |
+| --- | --- | --- |
+| Rute Senja · NES | Ketuk panah satu langkah demi satu langkah untuk mengumpulkan lima bintang | Start |
+| Kebun Pagi · Game Boy | Pilih petak dengan panah. A mengubah petak itu dan tetangga atas, bawah, kiri dan kanan. Mekarkan kesembilan bunga | B |
+
+Tombol keyboard memakai panah, **X** untuk A, **Z** untuk B, **Enter** untuk Start dan **Shift** untuk Select. Saat menang, tulisan **LULUS** muncul di layar. Coba **Jeda** dan **Lanjut**, lalu kembali ke **Koleksi** untuk mencoba game kedua. **Muat ulang** memulai sesi baru. Jangan mengandalkan penyimpanan progres permanen.
+
+Sun Circuit dan Pasang Surut tetap ada untuk membandingkan dengan HTML5. Demo DOS dan Flash tersedia terpisah di bawah. Jika game konsol gagal, catat judul game, versi Kiwix, versi Android dan pesan yang muncul. Pembaca perlu mendukung JavaScript, WebAssembly, WebGL dan Web Worker. Pengujian otomatis menggunakan Kiwix Serve dan simulasi sentuhan di Chromium. Aplikasi Android perlu diuji tersendiri.
+
+Untuk membandingkan di Chrome, jalankan `kiwix-serve --address=127.0.0.1 --port=8080 solz-phase4.zim` pada perangkat yang sama, lalu buka [Orbit Arcade](http://127.0.0.1:8080/content/solz-phase4/).
+
+### Console packaging
+
+Follow the Python and ZIMS setup below. Install the pinned dependencies once before building. Run the cartridge setup again after each clean npm install.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+python retro_pack.py
+python examples/demo.py --retro --zims ../ZIMS-solz
+python tests/smoke.py --retro
+```
+
+- Use only trusted cartridges you have permission to distribute. Supply one raw iNES 1.0 `.nes` or monochrome-compatible `.gb` file per game. For a folder or ZIP containing multiple launchers, set `{"entry":"games/demo.nes","cover":"cover.png"}` in solz.json. Only the selected cartridge and optional cover are copied. Validation checks header, declared size and GB header checksum. Mapper and peripheral compatibility depend on the core.
+- `python solz.py check example.nes game.gb --strict` works without downloading emulators. To build, run `python solz.py pack example.nes game.gb --zims ../ZIMS-solz -o consoles.zim`.
+- The offline player uses the [EmulatorJS 4.2.3 frontend](https://github.com/EmulatorJS/EmulatorJS/tree/v4.2.3) and single-threaded legacy WebGL cores FCEUmm and Gambatte. Package archives are verified against fixed SHA-256 hashes. Each required core is packaged once. The player starts only the selected core on demand. Updates, remote fallback, netplay and emulator menus are disabled. The wrapper uses version-specific EmulatorJS hooks. Re-test both cartridges when changing versions.
+- [Cartridge source](examples/cartridges.py) generates original 6502 and LR35902 programs, tiles and cover art. The GB example targets BIOS-free emulation and omits the manufacturer logo. Hardware boot is outside this test.
+- `python examples/demo.py --retro --dos --flash --zims ../ZIMS-solz` builds all six examples in `dist/solz-all.zim`. The DOS example needs GNU binutils as described below.
 
 ## Phase 3 · Coba di Android
 
@@ -152,4 +186,4 @@ python -m playwright install chromium
 python tests/smoke.py --collection
 ```
 
-The [workflow](.github/workflows/phase0.yml) checks the [Phase 0 probe](PHASE0.md), Phase 1, Phase 2 and Phase 3 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, three DOS missions, HTML5 saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. An intermittent Kiwix toolbar scroll read between iframe loads is logged separately. Native Kiwix apps and physical mobile hardware need separate validation.
+The [workflow](.github/workflows/phase0.yml) checks the [Phase 0 probe](PHASE0.md), Phases 1 through 4 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, console wins and restarts, three DOS missions, HTML5 saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. An intermittent Kiwix toolbar scroll read between iframe loads is logged separately. Native Kiwix apps and physical mobile hardware need separate validation.

@@ -1,4 +1,4 @@
-"""Package trusted HTML5, DOS and Flash games into a single offline Luna ZIM."""
+"""Package trusted HTML5, DOS, console and Flash games into a single offline Luna ZIM."""
 import argparse
 import base64
 from dataclasses import asdict
@@ -15,10 +15,13 @@ from zipfile import BadZipFile
 
 import flash_pack
 import dos_pack
+import retro_pack
 from game_input import CHUNK, prepare
 
 ROOT = Path(__file__).resolve().parent
 EXTRA = {
+    ".nes": "application/octet-stream", ".gb": "application/octet-stream",
+    ".data": "application/octet-stream",
     ".jsdos": "application/zip",
     ".swf": "application/x-shockwave-flash",
     ".wasm": "application/wasm", ".mjs": "application/javascript",
@@ -50,6 +53,9 @@ def catalog(web, title, games):
         badge = '<b class="flash">FLASH</b>' if game.kind == "flash" else ""
         if game.kind == "dos":
             badge = '<b class="flash dos">DOS</b>'
+        if game.kind in retro_pack.CORES:
+            label = "GAME BOY" if game.kind == "gb" else "NES"
+            badge = f'<b class="flash dos">{label}</b>'
         cards.append(f'''<li><a class="card" href="{quote(game.entry)}">
           <div class="art">{image}{badge}</div>
           <div class="caption"><div class="info"><h2>{escape(game.title)}</h2>
@@ -60,7 +66,7 @@ def catalog(web, title, games):
     (web / "index.html").write_text(page, encoding="utf8")
     for name in ("shelf.css", "shelf.js"):
         shutil.copyfile(ROOT / "catalog" / name, web / name)
-    version = max({"html5": 1, "flash": 2, "dos": 3}[game.kind] for game in games)
+    version = max({"html5": 1, "flash": 2, "dos": 3, "nes": 4, "gb": 4}[game.kind] for game in games)
     data = {"format": f"solz-{version}", "title": title, "games": [asdict(g) for g in games]}
     (web / "manifest.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
 
@@ -137,6 +143,9 @@ def run(args):
                 flash_pack.install(web)
             if any(game.kind == "dos" for game in games):
                 dos_pack.install(web)
+            consoles = {game.kind for game in games} & retro_pack.CORES.keys()
+            if consoles:
+                retro_pack.install(web, consoles)
             catalog(web, title, games)
             pending = root / output.name
             write_zim(args.zims.resolve(), web, pending, title)
@@ -151,7 +160,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     for command in ("check", "pack"):
         sub = commands.add_parser(command)
-        sub.add_argument("games", type=Path, nargs="+", help="One folder, ZIP, SWF, COM, DOS EXE or .jsdos per game")
+        sub.add_argument("games", type=Path, nargs="+", help="One folder, ZIP, SWF, COM, DOS EXE, .jsdos, NES or GB per game")
         sub.add_argument("--strict", action="store_true", help="Treat offline warnings as errors")
         if command == "pack":
             sub.add_argument("-o", "--output", type=Path, required=True)

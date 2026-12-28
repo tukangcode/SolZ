@@ -99,6 +99,55 @@ class Pack(unittest.TestCase):
         self.assertIn(b"Ruffle", read("ruffle/LICENSE_MIT.txt"))
         del a
 
+    def test_cartridge_validation(self):
+        sys.path.insert(0, str(ROOT))
+        from examples.cartridges import gb, nes
+        raw = self.root / "sample.NES"
+        raw.write_bytes(b"broken")
+        self.assertIn("iNES", self.cli("check", raw, fail=True))
+        raw.write_bytes(nes()[:-1])
+        self.assertIn("size mismatch", self.cli("check", raw, fail=True))
+        dmg = self.root / "test.gb"
+        corrupted = bytearray(gb())
+        corrupted[0x134] ^= 1
+        dmg.write_bytes(corrupted)
+        self.assertIn("checksum", self.cli("check", dmg, fail=True))
+        with ZipFile(self.zip, "w") as z:
+            z.writestr("cartridges/test.nes", nes())
+            z.writestr("cartridges/test.gb", gb())
+        self.assertIn("Multiple launchers", self.cli("check", self.zip, fail=True))
+
+    @unittest.skipUnless((ROOT / "node_modules/.solz").is_dir(), "Run python retro_pack.py first")
+    def test_cartridge_collection(self):
+        sys.path.insert(0, str(ROOT))
+        from examples.cartridges import gb, nes
+        raw = self.root / "Ship.NES"
+        raw.write_bytes(nes())
+        with ZipFile(self.zip, "w") as z:
+            z.writestr("folder/solz.json", '{"title":"<Ship>","entry":"games/title.nes"}')
+            z.writestr("folder/games/title.nes", nes())
+            z.writestr("folder/unused.gb", gb())
+        self.pack(raw, self.zip, "--strict")
+        a = Archive(str(self.output))
+
+        def read(path):
+            return bytes(a.get_entry_by_path(path).get_item().content)
+
+        data = json.loads(read("manifest.json"))
+        self.assertEqual(data["format"], "solz-4")
+        self.assertEqual([g["kind"] for g in data["games"]], ["html5", "nes", "nes"])
+        self.assertEqual(read("games/g002/game.nes"), nes())
+        self.assertEqual(read("games/g003/game.nes"), nes())
+        self.assertIn(b"&lt;Ship&gt;", read("games/g003/index.html"))
+        self.assertEqual(raw.read_bytes(), nes())
+        self.assertTrue(a.has_entry_by_path("retro/cores/fceumm-legacy-wasm.data"))
+        for path in ("gambatte-legacy-wasm.data", "fceumm-thread-wasm.data"):
+            self.assertFalse(a.has_entry_by_path("retro/cores/" + path))
+        self.assertFalse(a.has_entry_by_path("games/g002/retro/src/emulator.js"))
+        self.assertFalse(a.has_entry_by_path("dos/wdosbox.wasm"))
+        self.assertFalse(a.has_entry_by_path("ruffle/ruffle.js"))
+        del a
+
     def test_dos_validation(self):
         bundle = self.root / "test.jsdos"
         for name in ("../bad", "C:/bad", "sub/../file", "a\\b"):

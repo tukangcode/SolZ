@@ -12,6 +12,7 @@ from zipfile import ZipFile
 
 import flash_pack
 import dos_pack
+import retro_pack
 
 MAX_FILES = 20000
 MAX_BYTES = 2 * 1024**3
@@ -59,7 +60,7 @@ def copy_export(source, dest):
             raise ValueError("Game exceeds 2 GiB or 20,000 files")
         return dest / name
 
-    if source.is_file() and source.suffix.lower() in (".swf", ".jsdos", ".com", ".exe"):
+    if source.is_file() and source.suffix.lower() in (".swf", ".jsdos", ".com", ".exe", ".nes", ".gb"):
         size = source.stat().st_size
         target = reserve(source.name, size)
         with source.open("rb") as src:
@@ -92,7 +93,7 @@ def copy_export(source, dest):
                 with archive.open(item) as src:
                     write_file(src, target, item.file_size)
     else:
-        raise ValueError(f"Expected a game folder, ZIP, SWF, COM, EXE or jsdos bundle: {source}")
+        raise ValueError(f"Expected a game folder, ZIP, SWF, COM, EXE, jsdos, NES or GB cartridge: {source}")
     if not names:
         raise ValueError("Empty game")
     # Strip a single enclosing export directory, never an arbitrary common prefix.
@@ -194,7 +195,12 @@ def prepare(source, staging, web, number, strict):
             raise ValueError(f"Luna would omit this path: {path}")
     movies = [name for name in paths if name.lower().endswith(".swf")]
     dos_files = [name for name in paths if name.lower().endswith(dos_pack.EXTENSIONS)]
+    carts = [name for name in paths if Path(name).suffix.lower()[1:] in retro_pack.CORES]
     default = "index.html"
+    if default not in paths and carts and not metadata.get("entry"):
+        if len(carts) > 1 or movies or dos_files:
+            raise ValueError("Multiple launchers. Choose the main entry in solz.json.")
+        default = carts[0]
     if default not in paths and dos_files and not metadata.get("entry"):
         if len(dos_files) != 1 or movies:
             raise ValueError("Multiple launchers. Choose the main entry in solz.json.")
@@ -206,8 +212,9 @@ def prepare(source, staging, web, number, strict):
     entry = clean(metadata.get("entry", default))
     flash = entry.lower().endswith(".swf")
     dos = entry.lower().endswith(dos_pack.EXTENSIONS)
-    if entry not in paths or not (flash or dos or entry.lower().endswith((".html", ".htm"))):
-        raise ValueError(f"Missing HTML, DOS or Flash entry {entry!r}. Set entry in solz.json.")
+    cart = Path(entry).suffix.lower()[1:] if entry in carts else None
+    if entry not in paths or not (flash or dos or cart or entry.lower().endswith((".html", ".htm"))):
+        raise ValueError(f"Missing HTML, DOS, console or Flash entry {entry!r}. Set entry in solz.json.")
     cover = metadata.get("cover", "")
     if cover and (clean(cover) not in paths or Path(cover).suffix.lower() not in
                   (".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif")):
@@ -215,13 +222,16 @@ def prepare(source, staging, web, number, strict):
     folder = f"games/g{number:03d}"
     target = web / folder
     target.parent.mkdir(exist_ok=True)
-    if dos:
+    if dos or cart:
         title = metadata.get("title", "").strip() or source.stem
         description = metadata.get("description", "")
-        cover = dos_pack.prepare(root, paths, entry, title, description, cover, target)
+        if cart:
+            cover = retro_pack.prepare(root, entry, title, description, cover, target, cart)
+        else:
+            cover = dos_pack.prepare(root, paths, entry, title, description, cover, target)
         files = list(target.iterdir())
         return Game(title, f"{folder}/index.html", f"{folder}/{cover}" if cover else "",
-                    description, len(files), sum(p.stat().st_size for p in files), "dos")
+                    description, len(files), sum(p.stat().st_size for p in files), cart or "dos")
     if flash:
         flash_pack.validate(root / entry)
     detected, warnings = audit(root, entry, paths)
