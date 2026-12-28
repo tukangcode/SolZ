@@ -9,12 +9,14 @@ import tarfile
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / "node_modules/.solz"
-CORES = {"nes": "fceumm", "gb": "gambatte"}
+CORES = {"nes": "fceumm", "gb": "gambatte", "gbc": "mgba", "gba": "mgba"}
+LABELS = {"nes": "NES", "gb": "GAME BOY", "gbc": "GAME BOY COLOR", "gba": "GAME BOY ADVANCE"}
 VERSION = "4.2.3"
 PACKAGES = {
     "emulatorjs": "8033a18a3398cae5efd7a4c12a633b10672435977290959633d671365b589639",
     "core-fceumm": "72d7ec8a1cace14448b9f2e177e64a37120543e117d274072b02b67576d54025",
     "core-gambatte": "2edc2ed30fb18da28f67e95209a25f18307913a7eaba693d0d8481986c2fdd32",
+    "core-mgba": "9ea664b4f998f6304a49c31a427206e2c12a3c1aa3652765ec5aa6db42cad529",
 }
 
 
@@ -35,12 +37,26 @@ def validate(path, kind):
         if header[7] & 12 == 8:
             raise ValueError("NES 2.0 is not supported yet. Use iNES.")
         expected = 16 + (512 if header[6] & 4 else 0) + header[4]*16384 + header[5]*8192
-    else:
-        if size < 0x150 or header[0x148] > 8 or header[0x143] == 0xc0:
+    elif kind == "gba":
+        # GBA headers have no ROM size field. A trimmed dump need not be a power of two.
+        if not 0xc0 < size <= 32 * 1024**2 or header[3] != 0xea or header[0xb2] != 0x96:
+            raise ValueError("Expected a Game Boy Advance ROM up to 32 MiB")
+        if (-sum(header[0xa0:0xbd]) - 0x19) & 255 != header[0xbd]:
+            raise ValueError("Invalid Game Boy Advance header checksum")
+        return
+    elif kind in ("gb", "gbc"):
+        if size < 0x150 or header[0x148] > 8:
+            raise ValueError("Invalid Game Boy cartridge size")
+        if kind == "gb" and header[0x143] == 0xc0:
             raise ValueError("Expected a monochrome-compatible Game Boy ROM")
+        if kind == "gbc" and (header[0x143] not in (0x80, 0xc0) or
+                              header[0x104:0x108] != b"\xce\xed\x66\x66"):
+            raise ValueError("Expected a Game Boy Color ROM with a valid mGBA signature")
         if (-sum(header[0x134:0x14d]) - 25) & 255 != header[0x14d]:
             raise ValueError("Invalid Game Boy header checksum")
         expected = 32768 << header[0x148]
+    else:
+        raise ValueError(f"Unknown cartridge type: {kind}")
     if size != expected:
         raise ValueError(f"Cartridge size mismatch. Expected {expected} bytes")
 
@@ -91,8 +107,10 @@ def install(web, kinds):
     copy_members("emulatorjs", mapping, dest)
     # Reuse the standard GPL v2 text already installed by npm ci.
     shutil.copyfile(ROOT / "node_modules/emulators/LICENSE", dest / "GPL-2.txt")
-    for kind in sorted(kinds):
-        core = CORES[kind]
+    cores = {CORES[kind] for kind in kinds}
+    if "mgba" in cores:
+        shutil.copyfile(ROOT / "retro/MPL-2.0.txt", dest / "MPL-2.0.txt")
+    for core in sorted(cores):
         data = core + "-legacy-wasm.data"
         report = "reports/" + core + ".json"
         copy_members("core-" + core, {data: "cores/" + data, report: "cores/" + report}, dest)

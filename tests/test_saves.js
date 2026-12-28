@@ -35,6 +35,25 @@ test("portable backups round-trip and require matching ROM, core and emulator", 
   }
 });
 
+test("retain 4.1 backup compatibility and handle mGBA-sized snapshots on older WebViews", () => {
+  const Store = storage();
+  const legacy = JSON.stringify({format:"solzsave", version:1, rom:game.digest, core:game.core,
+    engine:game.engine, time:123, data:"UkFTVEFURQFNRU0gCAAAACoqKioqKioqRU5EIAAAAAA=", crc:"36270466"});
+  assert.deepEqual(new Store(game).decode(legacy).state, state());
+  class OldBytes extends Uint8Array {}
+  OldBytes.fromBase64 = undefined;
+  OldBytes.prototype.toBase64 = undefined;
+  const OldStore = runInNewContext(script + "\nSolZStore", {atob, btoa, Uint8Array:OldBytes});
+  const cart = {...game, core:"mgba"};
+  for (const size of [202840, 528472]) {
+    const bytes = state(189, size - 24);
+    const text = new Store(cart).encode(bytes, 2026);
+    const old = new OldStore(cart);
+    assert.equal(old.encode(new OldBytes(bytes), 2026), text);
+    assert.deepEqual(new Uint8Array(old.decode(text).state), bytes);
+  }
+});
+
 test("reject bad or oversized snapshots, unknown schemas and damaged text", () => {
   const Store = storage();
   const store = new Store(game);

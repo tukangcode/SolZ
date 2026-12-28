@@ -2,6 +2,7 @@ from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -118,6 +119,69 @@ class Pack(unittest.TestCase):
             z.writestr("cartridges/test.gb", gb())
         self.assertIn("Multiple launchers", self.cli("check", self.zip, fail=True))
 
+    def test_mgba_validation(self):
+        sys.path.insert(0, str(ROOT))
+        from examples.lagoon import gbc
+        color = self.root / "Reef.GBC"
+        raw = bytearray(gbc())
+        color.write_bytes(raw)
+        self.cli("check", color, "--strict")
+        raw[0x143] = 0x80  # Also accept dual-mode cartridges with a .gbc extension.
+        raw[0x14d] = (-sum(raw[0x134:0x14d]) - 25) & 255
+        color.write_bytes(raw)
+        self.cli("check", color, "--strict")
+        for offset, error in [(0x104, "signature"), (0x143, "Color"), (0x14d, "checksum")]:
+            broken = raw.copy()
+            broken[offset] ^= 1
+            color.write_bytes(broken)
+            self.assertIn(error, self.cli("check", color, fail=True))
+        color.write_bytes(raw[:-1])
+        self.assertIn("size mismatch", self.cli("check", color, fail=True))
+        advance = self.root / "Sky.GBA"
+        for bad in (raw, bytes(0xc0), b"short"):
+            advance.write_bytes(bad)
+            self.assertIn("Advance", self.cli("check", advance, fail=True))
+        header = bytearray(512)
+        header[3], header[0xb2] = 0xea, 0x96
+        advance.write_bytes(header)
+        self.assertIn("checksum", self.cli("check", advance, fail=True))
+        header[0xbd] = (-sum(header[0xa0:0xbd]) - 25) & 255
+        advance.write_bytes(header)
+        self.cli("check", advance, "--strict")
+
+    @unittest.skipUnless((ROOT / "node_modules/.solz").is_dir() and shutil.which("arm-none-eabi-as"),
+                         "Install the pinned cores and binutils-arm-none-eabi for this test")
+    def test_shared_mgba_core(self):
+        sys.path.insert(0, str(ROOT))
+        from examples.flight import gba
+        from examples.lagoon import gbc
+        a, c = gba(), gbc()
+        raw = self.root / "Plane.GBA"
+        raw.write_bytes(a)
+        with ZipFile(self.zip, "w") as z:
+            z.writestr("demo/solz.json", '{"title":"Diver","entry":"color.GBC"}')
+            z.writestr("demo/color.GBC", c)
+            z.writestr("demo/unused.gba", a)
+        self.pack(self.zip, raw, "--strict")
+        archive = Archive(str(self.output))
+
+        def read(path):
+            return bytes(archive.get_entry_by_path(path).get_item().content)
+
+        manifest = json.loads(read("manifest.json"))
+        self.assertEqual([g["kind"] for g in manifest["games"]], ["html5", "gbc", "gba"])
+        for folder, suffix, data in [("g002", "gbc", c), ("g003", "gba", a)]:
+            self.assertEqual(read(f"games/{folder}/game.{suffix}"), data)
+            html = read(f"games/{folder}/index.html")
+            self.assertIn(b'data-core="mgba"', html)
+            self.assertIn(f'data-digest="{sha256(data).hexdigest()}"'.encode(), html)
+            self.assertFalse(archive.has_entry_by_path(f"games/{folder}/retro/cores/mgba-legacy-wasm.data"))
+        self.assertTrue(read("retro/cores/mgba-legacy-wasm.data"))
+        self.assertIn(b"Mozilla Public License", read("retro/MPL-2.0.txt"))
+        self.assertEqual(raw.read_bytes(), a)
+        for core in ("fceumm", "gambatte", "mgba-thread"):
+            self.assertFalse(archive.has_entry_by_path(f"retro/cores/{core}-legacy-wasm.data"))
+
     @unittest.skipUnless((ROOT / "node_modules/.solz").is_dir(), "Run python retro_pack.py first")
     def test_cartridge_collection(self):
         sys.path.insert(0, str(ROOT))
@@ -150,7 +214,7 @@ class Pack(unittest.TestCase):
                 self.assertEqual(read("retro/" + script), (ROOT / "retro" / script).read_bytes())
         self.assertEqual(raw.read_bytes(), nes())
         self.assertTrue(a.has_entry_by_path("retro/cores/fceumm-legacy-wasm.data"))
-        for path in ("gambatte-legacy-wasm.data", "fceumm-thread-wasm.data"):
+        for path in ("gambatte-legacy-wasm.data", "fceumm-thread-wasm.data", "mgba-legacy-wasm.data"):
             self.assertFalse(a.has_entry_by_path("retro/cores/" + path))
         self.assertFalse(a.has_entry_by_path("games/g002/retro/src/emulator.js"))
         self.assertFalse(a.has_entry_by_path("dos/wdosbox.wasm"))

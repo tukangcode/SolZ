@@ -5,6 +5,10 @@
 class SolZStore {
   static limit = 2 * 1024 * 1024;
   static fileLimit = 4 * Math.ceil(SolZStore.limit / 3) + 1024;
+  static crcTable = Uint32Array.from({length:256}, (_, n) => {
+    for (let i = 0; i < 8; i++) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0);
+    return n;
+  });
 
   constructor({digest, core, engine}) {
     this.rom = digest;
@@ -23,15 +27,12 @@ class SolZStore {
   static checksum(text) {
     let crc = -1;
     for (let i = 0; i < text.length; i++) {
-      crc ^= text.charCodeAt(i);
-      for (let bit = 0; bit < 8; bit++) {
-        crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
-      }
+      crc = (crc >>> 8) ^ SolZStore.crcTable[(crc ^ text.charCodeAt(i)) & 255];
     }
     return ((crc ^ -1) >>> 0).toString(16).padStart(8, "0");
   }
 
-  // Both pinned cores serialize RetroArch v1 with one aligned MEM block.
+  // The pinned cores serialize RetroArch v1 with one aligned MEM block.
   static validate(state) {
     if (!(state instanceof Uint8Array) || state.length < 32 || state.length > SolZStore.limit ||
         String.fromCharCode(...state.subarray(0, 12)) !== "RASTATE\x01MEM " ||
@@ -42,12 +43,26 @@ class SolZStore {
     if (24 + Math.ceil(size / 8) * 8 !== state.length) throw Error("Ukuran snapshot tidak cocok.");
   }
 
-  encode(state, time = Date.now()) {
-    SolZStore.validate(state);
+  static base64(state) {
+    if (typeof state.toBase64 === "function") return state.toBase64();
     const parts = [];
     for (let i = 0; i < state.length; i += 8192)
       parts.push(String.fromCharCode(...state.subarray(i, i + 8192)));
-    const data = btoa(parts.join(""));
+    return btoa(parts.join(""));
+  }
+
+  static bytes(data) {
+    if (typeof Uint8Array.fromBase64 === "function") return Uint8Array.fromBase64(data);
+    // Avoid a temporary array of half a million items on older Android WebViews.
+    const raw = atob(data);
+    const result = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) result[i] = raw.charCodeAt(i);
+    return result;
+  }
+
+  encode(state, time = Date.now()) {
+    SolZStore.validate(state);
+    const data = SolZStore.base64(state);
     const crc = SolZStore.checksum(this.prefix + time + ":" + data);
     return JSON.stringify({format:"solzsave", version:1, rom:this.rom, core:this.core,
       engine:this.engine, time, data, crc});
@@ -68,7 +83,7 @@ class SolZStore {
         typeof data !== "string" || data.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) ||
         SolZStore.checksum(this.prefix + time + ":" + data) !== crc)
       throw Error("Simpanan rusak atau tidak lengkap.");
-    const state = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+    const state = SolZStore.bytes(data);
     SolZStore.validate(state);
     return {time, state};
   }
@@ -123,7 +138,7 @@ class SolZStore {
   }
 
   consider(slot, text) {
-    if (text == null) return;
+    if (text == null || text === this.slots[slot]?.text) return;
     try {
       const {time} = this.decode(text);
       if (time > (this.slots[slot]?.time ?? -1)) this.slots[slot] = {text, time};

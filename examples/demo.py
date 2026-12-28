@@ -55,11 +55,26 @@ def demo(zims, flash=False, dos=False, retro=False):
             games.insert(0, kargo)
             output = "solz-mixed.zim" if flash else "solz-phase3-input.zim"
         if retro:
-            from cartridges import export
-            games[:0] = export(Path(temp))
-            output = "solz-all.zim" if flash or dos else "solz-phase4-1.zim"
+            from examples.cartridges import export
+            from examples.flight import covers, gba
+            from examples.lagoon import gbc
+            new = []
+            for title, kind, data, description in [
+                ("Teluk Mutiara", "gbc", gbc(), "Ambil lima mutiara dengan panah. Hindari karang. B mengulang."),
+                ("Lintas Awan", "gba", gba(), "Naik atau turun dengan panah atau L/R. Tekan A untuk melewati cincin emas. B mundur. Start mengulang."),
+            ]:
+                directory = Path(temp) / title
+                directory.mkdir()
+                (directory / f"demo.{kind}").write_bytes(data)
+                (directory / "solz.json").write_text(json.dumps({
+                    "title": title, "description": description, "cover": "cover.png"
+                }), encoding="utf8")
+                new.append(directory)
+            covers(*(folder / "cover.png" for folder in new))
+            games[:0] = new + export(Path(temp))
+            output = "solz-all.zim" if flash or dos else "solz-phase4-2.zim"
         subprocess.run([sys.executable, ROOT / "solz.py", "pack", *games,
-                        "--zims", zims, "--title", "Orbit Arcade 4.1" if retro else "Orbit Arcade", "--strict", "--force",
+                        "--zims", zims, "--title", "Orbit Arcade 4.2" if retro else "Orbit Arcade", "--strict", "--force",
                         "-o", ROOT / "dist" / output], check=True)
 
 

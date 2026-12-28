@@ -60,7 +60,8 @@ def copy_export(source, dest):
             raise ValueError("Game exceeds 2 GiB or 20,000 files")
         return dest / name
 
-    if source.is_file() and source.suffix.lower() in (".swf", ".jsdos", ".com", ".exe", ".nes", ".gb"):
+    suffix = source.suffix.lower()
+    if source.is_file() and (suffix in (".swf", ".jsdos", ".com", ".exe") or suffix[1:] in retro_pack.CORES):
         size = source.stat().st_size
         target = reserve(source.name, size)
         with source.open("rb") as src:
@@ -93,7 +94,7 @@ def copy_export(source, dest):
                 with archive.open(item) as src:
                     write_file(src, target, item.file_size)
     else:
-        raise ValueError(f"Expected a game folder, ZIP, SWF, COM, EXE, jsdos, NES or GB cartridge: {source}")
+        raise ValueError(f"Expected a game folder, ZIP, SWF, COM, EXE, jsdos, NES, GB, GBC or GBA cartridge: {source}")
     if not names:
         raise ValueError("Empty game")
     # Strip a single enclosing export directory, never an arbitrary common prefix.

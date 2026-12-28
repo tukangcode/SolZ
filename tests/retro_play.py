@@ -1,6 +1,7 @@
-"""Play both cartridge programs and inspect the rendered game screens."""
+"""Play all four cartridge programs and inspect their audio and rendered screens."""
 from io import BytesIO
 import json
+import re
 from time import monotonic
 
 from PIL import Image
@@ -31,9 +32,9 @@ def retro_play(page, base, zim, mobile, requests):
     if not mobile:
         page.goto(base + "/viewer#" + zim.stem + "/index.html")
         root = page.frame_locator("#content_iframe")
-        expect(page).to_have_title("Orbit Arcade 4.1 · SolZ", timeout=15000)
+        expect(page).to_have_title("Orbit Arcade 4.2 · SolZ", timeout=15000)
     cards = root.locator(".card")
-    expect(cards).to_have_count(4)
+    expect(cards).to_have_count(6)
     for img in root.locator(".card img").all():
         expect(img).to_have_js_property("complete", True)
         assert img.evaluate("img => img.naturalWidth > 0")
@@ -42,13 +43,27 @@ def retro_play(page, base, zim, mobile, requests):
 
     def press(key):
         codes = {"U": ("ArrowUp", 4), "D": ("ArrowDown", 5), "L": ("ArrowLeft", 6),
-                 "R": ("ArrowRight", 7), "A": ("x", 8), "B": ("z", 0), "S": ("Enter", 3)}
+                 "R": ("ArrowRight", 7), "A": ("x", 8), "B": ("z", 0), "S": ("Enter", 3),
+                 "Q": ("q", 10), "E": ("e", 11)}
         name, code = codes[key]
         if mobile:
             root.locator(f'button[data-id="{code}"]').tap()
         else:
             page.keyboard.press(name, delay=90)
-        page.wait_for_timeout(135)
+        # On software WebGL runners, let the core poll the released button
+        # before the next step, including two identical consecutive moves.
+        button = root.locator(f'button[data-id="{code}"]')
+        expect(button).not_to_have_class(re.compile(r"\bdown\b"))
+        button.evaluate("""() => new Promise((resolve, reject) => {
+            const frame = () => player.gameManager.functions.getFrameNum();
+            const start = frame(), deadline = performance.now() + 3000;
+            function poll() {
+                if (frame() - start >= 3) resolve();
+                else if (performance.now() > deadline) reject(Error("Emulator stalled after input"));
+                else requestAnimationFrame(poll);
+            }
+            poll();
+        })""")
 
     def activate(locator):
         if mobile:
@@ -66,9 +81,11 @@ def retro_play(page, base, zim, mobile, requests):
         click("#apply")
 
     previous = None
-    for i, (name, core, cart, moves) in enumerate([
-        ("Rute Senja", "fceumm", "nes", "RRRUURRRRDDDLLL"),
-        ("Kebun Pagi", "gambatte", "gb", "AULARRADDALLA"),
+    for i, (name, core, cart, moves, reset) in enumerate([
+        ("Teluk Mutiara", "mgba", "gbc", "RRURRDRDDLDLLLULL", "B"),
+        ("Lintas Awan", "mgba", "gba", "AQAEAEAAQA", "S"),
+        ("Rute Senja", "fceumm", "nes", "RRRUURRRRDDDLLL", "S"),
+        ("Kebun Pagi", "gambatte", "gb", "AULARRADDALLA", "B"),
     ]):
         expect(cards.nth(i)).to_contain_text(name)
         offset = len(requests)
@@ -78,18 +95,21 @@ def retro_play(page, base, zim, mobile, requests):
         expect(root.locator("[role=status]")).to_have_text("Siap", timeout=30000)
         canvas = root.locator("#game canvas.ejs_canvas")
         expect(canvas).to_be_visible()
+        expect(root.locator("button.shoulder")).to_have_count(2 if cart == "gba" else 0)
         assert canvas.evaluate("c => c.ownerDocument.documentElement.scrollWidth <= c.ownerDocument.defaultView.innerWidth")
         # Inspect the LULUS banner drawn by the cartridge, not the wrapper.
         def check_banner(won):
             deadline = monotonic() + 5
             while monotonic() < deadline:
                 frame = Image.open(BytesIO(canvas.screenshot())).convert("RGB")
-                if cart == "nes":
+                if cart == "gba":
+                    crop = frame.resize((240, 160)).crop((89, 134, 150, 152))
+                elif cart == "nes":
                     crop = frame.resize((256, 224)).crop((106, 42, 150, 55))
-                    pixels = sum(1 for r,g,b in crop.getdata() if min(r,g,b) > 155)
                 else:
                     crop = frame.resize((160, 144)).crop((55, 126, 97, 137))
-                    pixels = sum(1 for r,g,b in crop.getdata() if max(r,g,b) < 110)
+                rgb = crop.get_flattened_data() if hasattr(crop, "get_flattened_data") else crop.getdata()
+                pixels = sum(max(p) < 110 if cart == "gb" else min(p) > 155 for p in rgb)
                 if (pixels > 30 if won else pixels < 10):
                     return
                 page.wait_for_timeout(100)
@@ -125,7 +145,7 @@ def retro_play(page, base, zim, mobile, requests):
         check_banner(True)
         peak = canvas.evaluate("() => window.pcmPeak")
         assert peak > .005, (core, "no cartridge audio", peak)
-        print(label, core, "PCM peak-to-peak", round(peak, 4))
+        print(label, cart, core, "PCM peak-to-peak", round(peak, 4))
         for asset in (f"{core}-legacy-wasm.data", f"game.{cart}"):
             assert any(url.endswith("/" + asset) for url in requests[offset:]), requests[offset:]
         assert not any(u.endswith(".data") and core not in u for u in requests[offset:])
@@ -147,14 +167,14 @@ def retro_play(page, base, zim, mobile, requests):
         # A fresh emulator must restore the win on re-entry. An emulator
         # teardown can otherwise silently replace the autosave with a reset.
         click("#back")
-        expect(cards).to_have_count(4)
+        expect(cards).to_have_count(6)
         activate(cards.nth(i))
         expect(root.locator("#start")).to_contain_text("Lanjutkan")
         expect(root.locator("#last")).to_contain_text("Otomatis")
         click("#start")
         expect(root.locator("#status")).to_have_text("Siap", timeout=30000)
         check_banner(True)
-        press("S" if not i else "B")
+        press(reset)
         check_banner(False)
         click("#library")
         click("#import")
@@ -177,10 +197,10 @@ def retro_play(page, base, zim, mobile, requests):
         click(slot2 + ".read")
         click("#yes")
         check_banner(True)
-        press("S" if not i else "B")
+        press(reset)
         check_banner(False)
         activate(root.locator("header a"))
-        expect(cards).to_have_count(4)
-    activate(cards.nth(2))
+        expect(cards).to_have_count(6)
+    activate(cards.nth(4))
     expect(root.locator("#wasm")).to_have_attribute("data-status", "lulus")
-    print(label, "passed: NES, GB, HTML5, controls, audio, slots, continue, export/import, 0 external requests")
+    print(label, "passed: NES, GB, GBC, GBA, HTML5, controls, audio, slots, continue, export/import, 0 external requests")

@@ -10,7 +10,7 @@
 <script defer src="../../retro/player.js"></script>
 <script defer src="../../retro/library.js"></script>
 </head>
-<body data-core="$core" data-rom="$rom" data-digest="$digest" data-engine="$engine">
+<body data-core="$core" data-kind="$kind" data-rom="$rom" data-digest="$digest" data-engine="$engine">
 <main>
 <header><a id="back" href="../../index.html">← Koleksi</a><strong>SolZ / $kind</strong></header>
 <h1>$title</h1>
@@ -41,7 +41,11 @@
       <button data-id="0">B</button><button data-id="8">A</button>
     </div>
   </div>
-  <div class="system"><button data-id="2">Select</button><button data-id="3">Start</button></div>
+  <div class="system">
+    <button class="shoulder" data-id="10">L</button>
+    <button data-id="2">Select</button><button data-id="3">Start</button>
+    <button class="shoulder" data-id="11">R</button>
+  </div>
   <div class="sound">
     <button id="mute" aria-label="Bisukan suara" aria-pressed="false">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
@@ -59,7 +63,7 @@
   <div id="note" aria-live="polite"></div>
 </section>
 <footer><p>$description</p>
-Panah · Z = B · X = A · Shift = Select · Enter = Start<br>
+Panah · Z = B · X = A · Shift = Select · Enter = Start<span class="shoulder"><br>Q = L · E = R</span><br>
 <a href="../../retro/SOURCES.txt">EmulatorJS $engine dan sumber</a></footer>
 </main>
 

@@ -1,19 +1,23 @@
-# SolZ · NES, Game Boy, DOS, Flash & HTML5
+# SolZ · NES, Game Boy, GBC, GBA, DOS, Flash & HTML5
 
-## Phase 4.1 · Audio dan simpanan di Android
+## Phase 4.2 · Game Boy Color dan Game Boy Advance
 
-[Unduh solz-phase4-1.zim](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase4-1.zim) · [SHA-256](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase4-1.zim.sha256) · [Demo Phase 4 sebelumnya](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase4.zim) · [Sumber emulator](retro/SOURCES.txt)
+[Unduh solz-phase4-2.zim](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase4-2.zim) · [SHA-256](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase4-2.zim.sha256) · [Demo 4.1](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase4-1.zim) · [Sumber emulator](retro/SOURCES.txt)
 
-Buka **Orbit Arcade 4.1** di Kiwix, pilih game dan ketuk **Mainkan**. Kedua kartrid buatan SolZ kini menghasilkan efek suara pendek. Saat tidak ada aksi, game memang hening. Ketuk **Tes audio** untuk mendengar bunyi uji, lalu coba aksi berikut.
+Buka **Orbit Arcade 4.2** di Kiwix, pilih game dan ketuk **Mainkan**. Teluk Mutiara dan Lintas Awan menggunakan mGBA tanpa BIOS eksternal. Keempat kartrid buatan SolZ memiliki efek suara pendek. Saat tidak ada aksi, game memang hening. Ketuk **Tes audio** untuk mendengar bunyi uji, lalu coba aksi berikut.
 
 | Game | Coba suara | Tujuan | Ulang |
 | --- | --- | --- | --- |
+| Teluk Mutiara · GBC | Ketuk kanan sekali untuk mengambil mutiara pertama | Gunakan panah untuk mencapai lima mutiara di sela karang | B atau Start |
+| Lintas Awan · GBA | Ketuk A untuk melintasi cincin pertama | Atur ketinggian dengan atas/bawah atau L/R, lalu tekan A saat sejajar dengan cincin emas. B untuk mundur | Start |
 | Rute Senja · NES | Dari awal, ketuk kanan tiga kali untuk mengambil bintang pertama | Kumpulkan lima bintang | Start |
 | Kebun Pagi · Game Boy | Tekan A untuk membalik petak dan tetangganya | Mekarkan kesembilan bunga | B |
 
-Keyboard memakai panah, **X** untuk A, **Z** untuk B, **Enter** untuk Start dan **Shift** untuk Select. Saat menang, tulisan **LULUS** muncul di layar. Tombol speaker dan penggeser volume mengatur suara emulator. Periksa juga volume media perangkat.
+Keyboard memakai panah, **X** untuk A, **Z** untuk B, **Enter** untuk Start dan **Shift** untuk Select. Di GBA, **Q** dan **E** mengaktifkan L dan R. Saat menang, tulisan **LULUS** muncul di layar. Tombol speaker dan penggeser volume mengatur suara emulator. Periksa juga volume media perangkat.
 
 ### Menyimpan dan memindahkan progres
+
+Untuk mengecek peningkatan dari versi 4.1, simpan posisi di Rute Senja atau Kebun Pagi, ekspor sebagai cadangan, lalu buka game yang sama di 4.2. Core, ROM, dan format simpanan kedua game ini tetap sama. Bila pembaca memberi alamat berbeda ke setiap ZIM, gunakan **Impor**.
 
 1. Bergeraklah dulu, lalu ketuk **Jeda**. Buka **Simpanan** dan periksa waktu di baris **Otomatis**. Sesudah input pertama, SolZ menyimpan tiap 30 detik selama bermain, saat dijeda lewat tombol, saat kembali ke koleksi dan saat pembaca memberi tahu halaman akan ditinggalkan.
 2. Untuk menyimpan posisi pilihan, ketuk **Simpan** di Slot 1, 2 atau 3. **Muat** mengembalikan posisi itu. SolZ meminta konfirmasi sebelum menimpa slot manual.
@@ -25,7 +29,7 @@ Simpanan konsol berada di penyimpanan lokal pembaca. ZIM tetap utuh. Nama, gamba
 
 Sun Circuit dan Pasang Surut tetap tersedia untuk menguji HTML5. Demo DOS dan Flash ada di bawah. Pengujian otomatis memakai Kiwix Serve dan Chromium dengan keyboard dan simulasi sentuhan. Aplikasi Android perlu diuji terpisah. Jika ada masalah, catat judul game, versi Android dan Kiwix, hasil **Tes audio** serta pesan pada menu **Simpanan**.
 
-Untuk membandingkan di Chrome, jalankan `kiwix-serve --address=127.0.0.1 --port=8080 solz-phase4-1.zim` pada perangkat yang sama, lalu buka [Orbit Arcade 4.1](http://127.0.0.1:8080/content/solz-phase4-1/).
+Untuk membandingkan di Chrome, jalankan `kiwix-serve --address=127.0.0.1 --port=8080 solz-phase4-2.zim` pada perangkat yang sama, lalu buka [Orbit Arcade 4.2](http://127.0.0.1:8080/content/solz-phase4-2/).
 
 ### Console packaging
 
@@ -34,17 +38,37 @@ Follow the Python and ZIMS setup below. Install the pinned dependencies once bef
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
 python retro_pack.py
+python solz.py check reef.gbc flight.gba --strict
+python solz.py pack reef.gbc flight.gba --zims ../ZIMS-solz -o handhelds.zim
+```
+
+Use your own filenames in the two example commands. The standalone `check` command works without downloading emulators. Use only trusted cartridges you have permission to distribute. Supply one ROM per input. For a folder or ZIP with multiple launchers, set `{"entry":"games/demo.gba","cover":"cover.png"}` in `solz.json`. SolZ includes only the selected cartridge and optional cover.
+
+| File | Offline core | Input checks |
+| --- | --- | --- |
+| `.nes` | FCEUmm | iNES 1.0 and declared size |
+| `.gb` | Gambatte | Monochrome-compatible Game Boy, declared size, header checksum |
+| `.gbc` | mGBA | Dual-mode or Color-only flag, four-byte detection signature, declared size, header checksum |
+| `.gba` | mGBA | GBA entry branch, fixed byte, header checksum, up to 32 MiB |
+
+A dual-mode cartridge keeps its existing Gambatte saves under `.gb`. Using `.gbc` selects mGBA with separate saves. The header checks cannot guarantee compatibility with every mapper or accessory.
+
+- The offline player uses [EmulatorJS 4.2.3](https://github.com/EmulatorJS/EmulatorJS/tree/v4.2.3) with single-threaded legacy WebGL cores. Package archives are verified against pinned SHA-256 hashes. GBC and GBA share one mGBA runtime in the ZIM. Only the selected game's core loads on launch. Updates, remote fallback, netplay and emulator menus are disabled. Re-test all four cartridges when changing versions.
+- SolZ stores a full emulator snapshot for each slot in IndexedDB, with a localStorage fallback and a synchronous autosave copy on exit. When neither is available, session slots can still be exported. The key includes the SHA-256 of the exact ROM bytes, core and EmulatorJS version. Same-origin copies of one ROM share slots. Native SRAM filenames also use the digest.
+- A `.solzsave` v1 file contains JSON metadata, a base64 RetroArch state and a CRC32 for accidental damage. CRC32 does not authenticate a file. Only load trusted backups. The importer checks the ROM, core, engine, size limit (2 MiB decoded), header, block layout and checksum. Other emulators' save files and different cartridge revisions are outside this format.
+
+### Building the original cartridge demos
+
+The [GBC cartridge](examples/lagoon.py) uses an LR35902 program. The GBA demo combines [ARM7TDMI code](examples/flight.s) with [pixel art](examples/flight.py). The [NES and GB programs](examples/cartridges.py) are unchanged from 4.1. These target emulation without a boot ROM and omit the manufacturer artwork. Hardware boot is outside this test.
+
+Building Lintas Awan requires GNU Arm binutils (`arm-none-eabi-as`, `arm-none-eabi-ld`, `arm-none-eabi-objcopy`). On Ubuntu or Debian install `binutils-arm-none-eabi`. Packing existing ROMs needs no assembler. After the setup above, build the six-game demo and test it with Kiwix Serve and Playwright.
+
+```sh
 python examples/demo.py --retro --zims ../ZIMS-solz
 python tests/smoke.py --retro
 ```
 
-- Use only trusted cartridges you have permission to distribute. Supply one raw iNES 1.0 `.nes` or monochrome-compatible `.gb` file per game. For a folder or ZIP containing multiple launchers, set `{"entry":"games/demo.nes","cover":"cover.png"}` in solz.json. Only the selected cartridge and optional cover are copied. Validation checks header, declared size and GB header checksum. Mapper and peripheral compatibility depend on the core.
-- `python solz.py check example.nes game.gb --strict` works without downloading emulators. To build, run `python solz.py pack example.nes game.gb --zims ../ZIMS-solz -o consoles.zim`.
-- The offline player uses the [EmulatorJS 4.2.3 frontend](https://github.com/EmulatorJS/EmulatorJS/tree/v4.2.3) and single-threaded legacy WebGL cores FCEUmm and Gambatte. Package archives are verified against fixed SHA-256 hashes. Each required core is packaged once. The player starts only the selected core on demand. Updates, remote fallback, netplay and emulator menus are disabled. The wrapper uses version-specific EmulatorJS hooks. Re-test both cartridges when changing versions.
-- SolZ stores a full emulator snapshot for each slot in IndexedDB, with a localStorage fallback and a synchronous autosave copy on exit. When neither is available, session slots can still be exported. The key includes the SHA-256 of the exact ROM bytes, core and EmulatorJS version. Same-origin copies of one ROM share slots. Native SRAM filenames also use the digest.
-- A `.solzsave` v1 file contains JSON metadata, a base64 RetroArch state and a CRC32 for accidental damage. CRC32 does not authenticate a file. Only load trusted backups. The importer checks the ROM, core, engine, size limit (2 MiB decoded), header, block layout and checksum. Other emulators' save files and different cartridge revisions are outside this format.
-- [Cartridge source](examples/cartridges.py) generates original 6502 and LR35902 programs, tiles and cover art. The GB example targets BIOS-free emulation and omits the manufacturer logo. Hardware boot is outside this test.
-- `python examples/demo.py --retro --dos --flash --zims ../ZIMS-solz` builds all six examples in `dist/solz-all.zim`. The DOS example needs GNU binutils as described below.
+`python examples/demo.py --retro --dos --flash --zims ../ZIMS-solz` builds all eight examples in `dist/solz-all.zim`. The DOS example also needs GNU binutils for x86 as described below.
 
 ## Phase 3 · Coba di Android
 
@@ -185,7 +209,7 @@ The title falls back to the HTML title, then the source name. Without cover art 
 - Keep the output outside source folders. Budget space for expanded exports and the full new ZIM. The default refuses to overwrite an existing archive. `--force` replaces it after verifying its checksum, landing page, MIME types, sizes and content in 1 MiB chunks. The demo command regenerates its own fixed output.
 - Limits per game are 20,000 files and 2 GiB uncompressed. Links, encrypted ZIPs, hidden files, nonportable paths and case-insensitive file collisions are rejected. The pinned Luna writer skips names starting with `_`, folders named `raw`, and files ending in `.sqlite`, `.db` or `.tmp`. SolZ rejects those exports instead of silently dropping assets.
 - Run only trusted games. Kiwix serves scripts under a shared browser origin. Path separation prevents filename clashes but does not isolate scripts or browser storage. Use distinct storage keys and a dedicated browser profile. A game can still make network requests if allowed by the browser.
-- SolZ does not convert native executables, emulate consoles, supply game servers or configure special headers for threaded WASM and compressed Unity builds.
+- SolZ does not convert other native executables, supply game servers or configure special headers for threaded WASM and compressed Unity builds.
 
 ## Verification
 
@@ -199,4 +223,4 @@ python -m playwright install chromium
 python tests/smoke.py --collection
 ```
 
-The [workflow](.github/workflows/phase0.yml) checks the [Phase 0 probe](PHASE0.md), Phases 1 through 4.1 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, console wins and restarts, emulator audio buffers, mute, save restoration, backup export and import, three DOS missions, HTML5 saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. Kiwix toolbar scroll reads during navigation and a first iframe load before viewer.js initializes are logged separately. The latter requires a working viewer callback and a loaded archive in the iframe by the end of the test. Native Kiwix apps and physical mobile hardware need separate validation.
+The [workflow](.github/workflows/phase0.yml) checks the [Phase 0 probe](PHASE0.md), Phases 1 through 4.2 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, console wins and restarts, emulator audio buffers, mute, save restoration, backup export and import, three DOS missions, HTML5 saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. Kiwix toolbar scroll reads during navigation and a first iframe load before viewer.js initializes are logged separately. The latter requires a working viewer callback and a loaded archive in the iframe by the end of the test. Native Kiwix apps and physical mobile hardware need separate validation.

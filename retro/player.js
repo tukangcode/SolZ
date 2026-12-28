@@ -7,10 +7,13 @@ const dialog = byId("saves");
 const data = new URL("../../retro/", document.baseURI);
 const saves = new SolZStore(document.body.dataset);
 const active = new Map();
-const timers = new Map();
+const transitions = new Map();
+const advance = document.body.dataset.kind === "GBA";
+if (!advance) document.querySelectorAll(".shoulder").forEach(el => el.remove());
 const buttons = [...document.querySelectorAll("button[data-id]")];
 const keys = {KeyZ:0, KeyX:8, ShiftLeft:2, ShiftRight:2, Enter:3,
   ArrowUp:4, ArrowDown:5, ArrowLeft:6, ArrowRight:7};
+if (advance) Object.assign(keys, {KeyQ:10, KeyE:11});
 let player, ready = false, engaged = false, stateSize = 0, interval;
 
 function note(text) {
@@ -97,33 +100,51 @@ function signal(id, down) {
   player.gameManager.simulateInput(0, id, down ? 1 : 0);
   buttons.find(b => Number(b.dataset.id) === id).classList.toggle("down", down);
 }
+
+function sendButton(id, pressed) {
+  // A quick tap or a second press can land between two emulator frames.
+  // Queue edges separately for each button so chords still work.
+  const pending = transitions.get(id);
+  if (pending) {
+    pending.edges.push(pressed);
+    return;
+  }
+  const line = {edges:[pressed], target:0, deadline:0, raf:0};
+  transitions.set(id, line);
+  function step() {
+    const frame = player.gameManager.functions.getFrameNum();
+    const now = performance.now();
+    if (frame >= line.target || now >= line.deadline) {
+      if (!line.edges.length) {
+        transitions.delete(id);
+        return;
+      }
+      const down = line.edges.shift();
+      signal(id, down);
+      line.target = frame + (down ? 2 : 1);
+      line.deadline = now + 250; // also release if a core stops counting
+    }
+    line.raf = requestAnimationFrame(step);
+  }
+  step();
+}
+
 function begin(source, id) {
   if (!ready || player.paused || dialog.open || active.has(source)) return;
   unlockAudio();
   engaged = true;
-  if (timers.has(id)) {
-    clearTimeout(timers.get(id));
-    timers.delete(id);
-    signal(id, false);
-  }
-  if (![...active.values()].some(v => v.id === id)) signal(id, true);
-  active.set(source, {id, time:performance.now()});
+  if (![...active.values()].includes(id)) sendButton(id, true);
+  active.set(source, id);
 }
 function end(source) {
-  const info = active.get(source);
-  if (!info) return;
+  const id = active.get(source);
+  if (id === undefined) return;
   active.delete(source);
-  if ([...active.values()].some(v => v.id === info.id)) return;
-  // Keep quick taps visible for at least a couple of emulated frames.
-  const delay = Math.max(0, 80 - (performance.now() - info.time));
-  timers.set(info.id, setTimeout(() => {
-    signal(info.id, false);
-    timers.delete(info.id);
-  }, delay));
+  if (![...active.values()].includes(id)) sendButton(id, false);
 }
 function release() {
-  for (const timer of timers.values()) clearTimeout(timer);
-  timers.clear();
+  for (const line of transitions.values()) cancelAnimationFrame(line.raf);
+  transitions.clear();
   active.clear();
   if (ready) for (const b of buttons) signal(Number(b.dataset.id), false);
 }

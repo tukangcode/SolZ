@@ -20,7 +20,7 @@ from game_input import CHUNK, prepare
 
 ROOT = Path(__file__).resolve().parent
 EXTRA = {
-    ".nes": "application/octet-stream", ".gb": "application/octet-stream",
+    **{f".{kind}": "application/octet-stream" for kind in retro_pack.CORES},
     ".data": "application/octet-stream",
     ".jsdos": "application/zip",
     ".swf": "application/x-shockwave-flash",
@@ -54,7 +54,7 @@ def catalog(web, title, games):
         if game.kind == "dos":
             badge = '<b class="flash dos">DOS</b>'
         if game.kind in retro_pack.CORES:
-            label = "GAME BOY" if game.kind == "gb" else "NES"
+            label = retro_pack.LABELS[game.kind]
             badge = f'<b class="flash dos">{label}</b>'
         cards.append(f'''<li><a class="card" href="{quote(game.entry)}">
           <div class="art">{image}{badge}</div>
@@ -66,7 +66,8 @@ def catalog(web, title, games):
     (web / "index.html").write_text(page, encoding="utf8")
     for name in ("shelf.css", "shelf.js"):
         shutil.copyfile(ROOT / "catalog" / name, web / name)
-    version = max({"html5": 1, "flash": 2, "dos": 3, "nes": 4, "gb": 4}[game.kind] for game in games)
+    versions = {"html5": 1, "flash": 2, "dos": 3, **dict.fromkeys(retro_pack.CORES, 4)}
+    version = max(versions[game.kind] for game in games)
     data = {"format": f"solz-{version}", "title": title, "games": [asdict(g) for g in games]}
     (web / "manifest.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
 
@@ -160,7 +161,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     for command in ("check", "pack"):
         sub = commands.add_parser(command)
-        sub.add_argument("games", type=Path, nargs="+", help="One folder, ZIP, SWF, COM, DOS EXE, .jsdos, NES or GB per game")
+        sub.add_argument("games", type=Path, nargs="+", help="One folder, ZIP, SWF, COM, DOS EXE, .jsdos, NES, GB, GBC or GBA per game")
         sub.add_argument("--strict", action="store_true", help="Treat offline warnings as errors")
         if command == "pack":
             sub.add_argument("-o", "--output", type=Path, required=True)
