@@ -34,7 +34,7 @@ def compile_exe(work):
     return header + code
 
 
-def disc(exe):
+def disc(exe, sectors=300):
     """One ISO 9660 data track. Fixed dates keep save IDs stable across rebuilds."""
     def both(fmt, n):
         return pack("<"+fmt, n) + pack(">"+fmt, n)
@@ -46,7 +46,9 @@ def disc(exe):
                 both("H",1) + bytes([len(name)]) + name + bytes(n%2))
 
     boot = b"BOOT = cdrom:\\SOLZ_005.00;1\r\nTCB = 4\r\nEVENT = 10\r\nSTACK = 801FFF00\r\n"
-    count = max(300, 22+len(exe)//SECTOR)
+    count = max(sectors, 22+len(exe)//SECTOR)
+    # The large test disc places the executable across its final two pages.
+    start = count-257 if count >= 1024 else 22
     image = bytearray(count*SECTOR)
 
     def put(sector, data):
@@ -70,9 +72,9 @@ def disc(exe):
     for i, order in enumerate("<>"):
         put(18+i, pack(order+"BBIHBB", 1,0,20,1,0,0))
     put(20, root + record(b"\1",20,SECTOR,True) + record(b"SYSTEM.CNF;1",21,len(boot))
-        + record(b"SOLZ_005.00;1",22,len(exe)))
+        + record(b"SOLZ_005.00;1",start,len(exe)))
     put(21, boot)
-    put(22, exe)
+    put(start, exe)
     return image
 
 
@@ -124,6 +126,7 @@ def raw_track(image):
 
 def build(work):
     exe = compile_exe(work)
+    (work/"disc.iso").write_bytes(disc(exe, sectors=32768))
     (work/"neon.exe").write_bytes(exe)
     (work/"track.bin").write_bytes(raw_track(disc(exe)))
     (work/"disc.cue").write_text('FILE "track.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n', encoding="ascii")

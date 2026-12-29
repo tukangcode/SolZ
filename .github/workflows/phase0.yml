@@ -1,7 +1,7 @@
 name: SolZ HTML5, Flash, DOS and consoles
 on:
   push:
-    branches: [main, experiment/phase-0, experiment/phase-1, experiment/phase-2, experiment/phase-3, experiment/phase-4, experiment/phase-4.1, experiment/phase-4.2, experiment/phase-5]
+    branches: [main, experiment/phase-0, experiment/phase-1, experiment/phase-2, experiment/phase-3, experiment/phase-4, experiment/phase-4.1, experiment/phase-4.2, experiment/phase-5, experiment/phase-5.1]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -77,14 +77,14 @@ jobs:
           python tests/smoke.py --ps1 --chrome "$(command -v google-chrome)"
       - uses: actions/upload-artifact@v6
         with:
-          name: SolZ-Phase5-Kiwix-${{ matrix.version }}
+          name: SolZ-Phase5-1-Kiwix-${{ matrix.version }}
           path: dist/
           if-no-files-found: error
 
   publish-demo:
-    name: Publish tested Phase 5 demo to downloads
+    name: Publish tested Phase 5.1 demo to downloads
     needs: play
-    if: github.event_name == 'push' && github.ref == 'refs/heads/experiment/phase-5' && contains(github.event.head_commit.message, '[publish demo]')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/experiment/phase-5.1' && contains(github.event.head_commit.message, '[publish demo]')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -96,18 +96,18 @@ jobs:
           path: public
       - uses: actions/download-artifact@v7
         with:
-          name: SolZ-Phase5-Kiwix-4.0.0
+          name: SolZ-Phase5-1-Kiwix-4.0.0
           path: tested
       - name: Verify and publish only the new ZIM
         run: |
           cd tested
-          grep -E '^[a-f0-9]{64}  solz-phase5\.zim$' SHA256SUMS.txt > solz-phase5.zim.sha256
-          sha256sum -c solz-phase5.zim.sha256
-          test ! -e ../public/solz-phase5.zim
-          cp solz-phase5.zim solz-phase5.zim.sha256 ../public/
+          grep -E '^[a-f0-9]{64}  solz-phase5-1\.zim$' SHA256SUMS.txt > solz-phase5-1.zim.sha256
+          sha256sum -c solz-phase5-1.zim.sha256
+          test ! -e ../public/solz-phase5-1.zim
+          cp solz-phase5-1.zim solz-phase5-1.zim.sha256 ../public/
           cd ../public
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- solz-phase5.zim solz-phase5.zim.sha256
-          git commit -m "Publish verified SolZ PS1 demo from ${GITHUB_SHA}"
+          git add -- solz-phase5-1.zim solz-phase5-1.zim.sha256
+          git commit -m "Publish verified SolZ PS1 paging and card demo from ${GITHUB_SHA}"
           git push origin HEAD:refs/heads/downloads

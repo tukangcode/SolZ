@@ -101,3 +101,12 @@ body[data-kind="PS1"]{background:#141329;--mint:#75efdf;--accent:#ffba68;--panel
 [data-kind="PS1"] .system{max-width:440px;margin:5px auto 8px;gap:4px}
 [data-kind="PS1"] .system button{padding:6px 1px;min-width:0;flex:1;font-size:13px}
 [data-kind="PS1"] .system button:not(.shoulder){flex:1.24}
+#hardware{margin:8px auto 0;max-width:460px;background:var(--panel);border-radius:12px;padding:0 12px}
+#hardware summary{font-size:14px}
+#hardware label{font-size:14px;display:block;padding-bottom:8px}
+#hardware[open]{padding-bottom:12px}
+#hardware small,#card p{display:block;color:var(--soft);font-size:13px}
+#bios{display:block;margin-top:6px;max-width:100%}
+#hle{display:block;margin-top:8px}
+#card{border-top:1px solid var(--border);padding:10px 0;color:var(--mint)}
+#card .options{border:none;padding:0}

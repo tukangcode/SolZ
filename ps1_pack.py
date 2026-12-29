@@ -1,10 +1,32 @@
 """Single-disc PS1 inputs. Work only with staged files and explicit local tracks."""
 import re
 import shutil
-from struct import unpack_from
+from struct import pack, unpack_from
+from zlib import crc32
 
 DISCS = {".iso", ".cue", ".chd"}
 MAX_DISC = 1024**3
+PAGE_SIZE = 512 * 1024
+PAGING_THRESHOLD = 16 * 1024**2
+
+
+def hash_and_split(target, name, digest, paged):
+    """Split only the disposable staging copy, leaving the logical disc hash intact."""
+    path = target / name
+    with path.open("rb") as stream:
+        for index, block in enumerate(iter(lambda: stream.read(PAGE_SIZE), b"")):
+            digest.update(block)
+            if paged:
+                # Independent ZIM articles avoid HTTP Range and whole-file decompression.
+                # A zero page has only a header. Check all bytes on the reader, since
+                # synchronous XHR on the main thread uses a single-byte text decoder.
+                empty = block.count(0) == len(block)
+                with (target / f"{name}.{index}.part").open("xb") as out:
+                    out.write(pack("<BI", int(not empty), crc32(block)))
+                    if not empty:
+                        out.write(block)
+    if paged:
+        path.unlink()
 
 
 def is_exe(path):

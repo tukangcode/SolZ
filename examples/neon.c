@@ -169,6 +169,112 @@ static void scene(int x,int y,u32 visited,int lamps,int frame) {
     }
 }
 
+
+// Raw PS1 SIO transfers to the first memory card. Check responses and the
+// frame checksum before using any data in the game.
+static int sector(int address,u8 *bytes,int write) {
+    IO(u16,0x104a)=0;
+    IO(u16,0x104a)=3;
+    send(0x81);
+    send(write ? 0x57 : 0x52);
+    send(0); send(0);
+    send(address>>8); send(address);
+    u8 check=address^(address>>8);
+    int ok=1;
+    if(write) {
+        for(int i=0;i<128;i++) {
+            send(bytes[i]);
+            check^=bytes[i];
+        }
+        send(check);
+        ok=send(0)==0x5c;
+        ok&=send(0)==0x5d;
+    } else {
+        ok=send(0)==0x5c;
+        ok&=send(0)==0x5d;
+        ok&=send(0)==(address>>8);
+        ok&=send(0)==(address&255);
+        for(int i=0;i<128;i++) {
+            bytes[i]=send(0);
+            check^=bytes[i];
+        }
+        ok&=send(0)==check;
+    }
+    ok&=send(0)==0x47;
+    IO(u16,0x104a)=0;
+    return ok;
+}
+
+static u8 checksum(const u8 *data) {
+    u8 sum=0;
+    for(int i=0;i<127;i++) sum^=data[i];
+    return sum;
+}
+
+static void clear_frame(u8 *data) {
+    for(int i=0;i<128;i++) data[i]=0;
+}
+
+// Only claim a free first block or update our own one-block entry.
+static int card(int write,u8 *path,int *steps,int *lamps,u32 *visited) {
+    static const char id[]="BASOLZ-00501NEON";
+    static const char title[]="Puncak Neon";
+    u8 entry[128],data[128];
+    if(!sector(0,data,0) || data[0]!='M' || data[1]!='C' || data[127]!=checksum(data)) return 0;
+    if(!sector(1,entry,0) || entry[127]!=checksum(entry)) return 0;
+    int free=entry[0]==0xa0;
+    if(!free) {
+        if(entry[0]!=0x51 || entry[5]!=32 || entry[8]!=255 || entry[9]!=255) return 0;
+        for(unsigned i=0;i<sizeof(id);i++) if(entry[10+i]!=id[i]) return 0;
+    }
+    if(write) {
+        if(free) {
+            clear_frame(data);
+            data[0]='S'; data[1]='C'; data[2]=0x11; data[3]=1;
+            for(unsigned i=0;i<sizeof(title);i++) data[4+i]=title[i];
+            data[98]=0xff; data[99]=0x7f;
+            data[100]=0xe0; data[101]=0x67;
+            if(!sector(64,data,1)) return 0;
+            for(int i=0;i<128;i++) {
+                int u=i%8,v=i/8;
+                data[i]=(v<3 || v>12 || u==0 || u==7) ? 0 :
+                    (v<5 || v>10 || u==1 || u==6) ? 0x11 :
+                    ((u==2 || u==5) && v>5 && v<10) ? 0x22 : 0;
+            }
+            if(!sector(65,data,1)) return 0;
+        }
+        clear_frame(data);
+        data[0]='N'; data[1]=1; data[2]=*steps; data[3]=*lamps;
+        for(int i=0;i<=*steps;i++) data[4+i]=path[i];
+        data[127]=checksum(data);
+        if(!sector(68,data,1)) return 0;
+        if(!free) return 1;
+        clear_frame(entry);
+        entry[0]=0x51; entry[5]=32; entry[8]=entry[9]=255;
+        for(unsigned i=0;i<sizeof(id);i++) entry[10+i]=id[i];
+        entry[127]=checksum(entry);
+        return sector(1,entry,1);
+    }
+    if(free || !sector(68,data,0) || checksum(data)!=data[127] ||
+       data[0]!='N' || data[1]!=1 || data[2]>=25 || data[4]!=12) return 0;
+    u32 seen=0;
+    int allowed=0;
+    for(int i=0;i<=data[2];i++) {
+        int p=data[i+4],a=p%5,b=p/5;
+        if(p>=25 || (a&b&1) || (seen&(1u<<p))) return 0;
+        if(i>0) {
+            int prev=data[i+3],dx=a-prev%5,dy=b-prev/5;
+            if(dx*dx+dy*dy!=1) return 0;
+        }
+        seen|=1u<<p;
+        allowed|=corner(a,b);
+    }
+    if(data[3]&~allowed) return 0;
+    for(int i=0;i<=data[2];i++) path[i]=data[i+4];
+    *steps=data[2]; *lamps=data[3]; *visited=seen;
+    return 1;
+}
+
 void play(void) {
     IO(u16,0x1074)=0;
     IO(u16,0x1048)=13;
@@ -184,7 +290,7 @@ void play(void) {
     int x=2,y=2,lamps=0,frame=0;
     u32 visited=1u<<12;
     u8 path[25]={12};
-    int steps=0;
+    int steps=0,feedback=0,ttl=0;
     for(;;) {
         while(!(IO(u16,0x1070)&1)) {}
         IO(u16,0x1070)=0xfffe;
@@ -195,7 +301,14 @@ void play(void) {
         GP0=0xe5000000|(offset<<11);
         u16 held=buttons(), hit=held&~old;
         old=held;
-        if(hit&8) {
+        if(hit&0x9000) {
+            int save=!!(hit&0x1000);
+            feedback=card(save,path,&steps,&lamps,&visited) ? (save ? 1 : 2) : -1;
+            ttl=90;
+            x=path[steps]%5; y=path[steps]/5;
+            chirp(feedback<0 ? 0x450 : 0x1200);
+        } else if(hit&8) {
+            ttl=0;
             x=y=2; lamps=steps=0; visited=1u<<12;
         } else if((hit&0x2000) && steps) {
             lamps&=~corner(x,y);
@@ -220,6 +333,19 @@ void play(void) {
             }
         }
         scene(x,y,visited,lamps,frame);
+        if(ttl>0) {
+            ttl--;
+            u32 color=feedback<0 ? PINK : MINT;
+            box(282,6,23,20,color);
+            box(285,9,17,14,INK);
+            for(int n=0;n<5;n++) {
+                if(feedback<0) {
+                    box(288+2*n,11+2*n,3,3,color);
+                    box(296-2*n,11+2*n,3,3,color);
+                } else box(293-n,feedback==1 ? 10+n : 20-n,1+2*n,2,color);
+            }
+            if(feedback>0) box(292,13,3,6,color);
+        }
         frame=(frame+1)&255;
     }
 }

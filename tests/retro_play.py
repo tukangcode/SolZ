@@ -9,9 +9,9 @@ from playwright.sync_api import expect
 
 
 def retro_play(page, base, zim, mobile, requests):
-    ps1 = zim.stem == "solz-phase5"
-    count = 3 if ps1 else 6
-    title = "Orbit Arcade 5" if ps1 else "Orbit Arcade 4.2"
+    ps1 = zim.stem == "solz-phase5-1"
+    count = 4 if ps1 else 6
+    title = "Orbit Arcade 5.1" if ps1 else "Orbit Arcade 4.2"
     root = page
     label = "touch" if mobile else "desktop"
     # Measure real PCM submitted by the core. The diagnostic oscillator does
@@ -47,7 +47,7 @@ def retro_play(page, base, zim, mobile, requests):
     def press(key):
         codes = {"U": ("ArrowUp", 4), "D": ("ArrowDown", 5), "L": ("ArrowLeft", 6),
                  "R": ("ArrowRight", 7), "A": ("x", 8), "B": ("z", 0), "S": ("Enter", 3),
-                 "Q": ("q", 10), "E": ("e", 11)}
+                 "Q": ("q", 10), "E": ("e", 11), "T": ("s", 9), "X": ("a", 1)}
         name, code = codes[key]
         if mobile:
             root.locator(f'button[data-id="{code}"]').tap()
@@ -154,7 +154,12 @@ def retro_play(page, base, zim, mobile, requests):
         peak = canvas.evaluate("() => window.pcmPeak")
         assert peak > .005, (core, "no cartridge audio", peak)
         print(label, cart, core, "PCM peak-to-peak", round(peak, 4))
-        for asset in (f"{core}-legacy-wasm.data", "game.chd" if ps1 else f"game.{cart}"):
+        if ps1:
+            pages = {int(u.split(".")[-2]) for u in requests[offset:] if u.endswith(".part")}
+            assert {0, 126, 127} <= pages and len(pages) <= 16, pages
+            assert not any(u.endswith(".iso") for u in requests[offset:])
+            print(label, "PS1 boot pages", sorted(pages), "of 128")
+        for asset in (f"{core}-legacy-wasm.data", "game.iso.0.part" if ps1 else f"game.{cart}"):
             assert any(url.endswith("/" + asset) for url in requests[offset:]), requests[offset:]
         assert not any(u.endswith(".data") and core not in u for u in requests[offset:])
         click("#library")
@@ -205,11 +210,68 @@ def retro_play(page, base, zim, mobile, requests):
         click(slot2 + ".read")
         click("#yes")
         check_banner(True)
+        if ps1:
+            press("T")
+            click("#library")
+            click("#cardOut")
+            with page.expect_download() as download:
+                click("#download")
+            assert download.value.suggested_filename.endswith(".mcr")
+            raw = download.value.path().read_bytes()
+            assert len(raw) == 131072 and raw[:2] == b"MC" and raw[128] == 0x51
+            assert raw[8704:8706] == b"N\x01" and raw[8707] == 15
+            click("#cancel")
+            click("#close")
+            click("#back")
+            expect(cards).to_have_count(count)
+            activate(cards.nth(i))
+            click("#new")
+            click("#yes")
+            expect(root.locator("#status")).to_have_text("Siap", timeout=30000)
+            page.wait_for_timeout(600)
+            check_banner(False)
+            press("X")
+            check_banner(True)
+            press(reset)
+            press("T")
+            check_banner(False)
+            click("#library")
+
+            def insert_card(data):
+                root.locator("#cardFile").set_input_files({
+                    "name":"backup.mcr", "mimeType":"application/octet-stream", "buffer":data,
+                })
+
+            insert_card(raw[:129] + b"\x01" + raw[130:])
+            expect(msg).to_contain_text("rusak")
+            insert_card(raw)
+            click("#no")
+            insert_card(raw)
+            click("#yes")
+            expect(msg).to_contain_text("Kartu dimuat")
+            click("#close")
+            press("X")
+            check_banner(True)
+            print(label, "passed: native PS1 card, new game, corrupt card rejection, export/import")
         press(reset)
         check_banner(False)
         activate(root.locator("header a"))
         expect(cards).to_have_count(count)
-    activate(cards.nth(len(games)))
+    if ps1:
+        activate(cards.nth(1))
+        expect(root.locator("#start")).to_contain_text("Mainkan")
+        root.locator("#bios").set_input_files({"name":"bad.bin", "mimeType":"application/octet-stream",
+                                               "buffer": b"too small"})
+        expect(root.locator("#note")).to_contain_text("512 KiB")
+        click("#start")
+        expect(root.locator("#status")).to_have_text("Siap", timeout=30000)
+        page.wait_for_timeout(600)
+        press("R")
+        assert any(u.endswith("/game.chd") for u in requests)
+        assert canvas.evaluate("() => player.gameManager.getSaveFile()[128]") == 0xa0
+        click("#back")
+        expect(cards).to_have_count(count)
+    activate(cards.nth(2 if ps1 else len(games)))
     expect(root.locator("#wasm")).to_have_attribute("data-status", "lulus")
     print(label, "passed:", "PS1" if ps1 else "NES, GB, GBC, GBA",
           "HTML5, controls, audio, slots, continue, export/import, 0 external requests")

@@ -17,7 +17,7 @@ function message(text) {
   byId("message").textContent = text;
 }
 function renderSlots() {
-  const latest = saves.latest();
+  const latest = privateBios ? -1 : saves.latest();
   if (!ready) {
     start.textContent = latest < 0 ? "▶ Mainkan" : "▶ Lanjutkan";
     byId("new").hidden = latest < 0;
@@ -37,6 +37,12 @@ function renderSlots() {
     row.querySelector(".send").disabled = !save;
   });
   byId("export").hidden = !stateSize;
+  byId("rows").hidden = !!privateBios;
+  byId("import").hidden = !!privateBios;
+  if (ps1) byId("card").hidden = !ready;
+  if (privateBios) byId("policy").textContent = saves.db
+    ? "BIOS pribadi aktif. Simpan progres lewat menu game."
+    : "Hanya sesi ini. Ekspor kartu sebelum keluar.";
   byId("reset").hidden = !ready;
 }
 function clearTransfer() {
@@ -45,6 +51,7 @@ function clearTransfer() {
   byId("file").value = "";
   byId("code").value = "";
   byId("alternate").open = false;
+  byId("alternate").hidden = false;
   byId("download").removeAttribute("href");
 }
 function panel(id, title) {
@@ -113,6 +120,7 @@ function saveTo(slot, bytes) {
 
 function playSlot(slot) {
   try {
+    if (privateBios && slot >= 0) throw Error("Gunakan memory card dengan BIOS pribadi.");
     const bytes = slot < 0 ? null : saves.decode(saves.slots[slot].text).state;
     if (ready) {
       restore(bytes);
@@ -141,6 +149,7 @@ function exportText(text) {
   const link = byId("download");
   link.hidden = false;
   link.href = downloadURL;
+  link.textContent = "Unduh .solzsave";
   link.download = "SolZ-" + saves.core + "-" + saves.rom.slice(0, 10) + "-" + Date.now() + ".solzsave";
 }
 
@@ -204,7 +213,7 @@ slotNames.forEach((name, slot) => {
 async function leave(action) {
   if (!ready) return action();
   setPaused(true);
-  if (!engaged || (stateSize && await checkpoint(true))) {
+  if (!engaged || ((stateSize || privateBios) && await checkpoint(true))) {
     engaged = false;
     return action();
   }
@@ -227,6 +236,7 @@ byId("back").onclick = event => {
   });
 };
 byId("download").onclick = event => event.stopPropagation();
+if (ps1) setupCard();
 
 start.onclick = () => playSlot(saves.latest());
 byId("new").onclick = () => {

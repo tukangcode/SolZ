@@ -74,14 +74,12 @@ def prepare(root, entry, title, description, cover, target, kind):
         files = [f"game.{kind}"]
         shutil.copyfile(root / entry, target / files[0])
     digest = sha256()
-    sizes = {}
+    sizes = {name: (target / name).stat().st_size for name in files}
+    paged = kind == "ps1" and sum(sizes.values()) >= ps1_pack.PAGING_THRESHOLD
     for name in files:
-        sizes[name] = (target / name).stat().st_size
         if len(files) > 1:
             digest.update(sizes[name].to_bytes(8, "big"))
-        with (target / name).open("rb") as rom:
-            for chunk in iter(lambda: rom.read(1024**2), b""):
-                digest.update(chunk)
+        ps1_pack.hash_and_split(target, name, digest, paged and not name.endswith(".cue"))
     if cover:
         image = "cover" + Path(cover).suffix.lower()
         shutil.copyfile(root / cover, target / image)
@@ -89,8 +87,9 @@ def prepare(root, entry, title, description, cover, target, kind):
     page = Template((ROOT / "retro/player.html").read_text("utf8")).substitute(
         title=escape(title), description=escape(description), kind=kind.upper(),
         core=CORES[kind], rom=files[0], digest=digest.hexdigest(), engine=VERSION,
-        files=escape(json.dumps(sizes)),
-        codec='<script defer src="../../retro/fflate.js"></script>' if kind == "ps1" else "")
+        files=escape(json.dumps(sizes)), page_size=ps1_pack.PAGE_SIZE if paged else 0,
+        codec=('<script defer src="../../retro/fflate.js"></script>\n'
+               '<script defer src="../../retro/ps1.js"></script>') if kind == "ps1" else "")
     (target / "index.html").write_text(page, encoding="utf8")
     return cover
 
@@ -123,6 +122,7 @@ def install(web, kinds):
     shutil.copyfile(ROOT / "node_modules/emulators/LICENSE", dest / "GPL-2.txt")
     cores = {CORES[kind] for kind in kinds}
     if "pcsx_rearmed" in cores:
+        shutil.copyfile(ROOT / "retro/ps1.js", dest / "ps1.js")
         lib = ROOT / "node_modules/fflate"
         shutil.copyfile(lib / "umd/index.js", dest / "fflate.js")
         shutil.copyfile(lib / "LICENSE", dest / "fflate-LICENSE.txt")

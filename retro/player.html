@@ -6,12 +6,12 @@
 <title>$title · SolZ</title>
 <link rel="stylesheet" href="../../retro/emulator.css">
 <link rel="stylesheet" href="../../retro/player.css">
-$codec
 <script defer src="../../retro/saves.js"></script>
+$codec
 <script defer src="../../retro/player.js"></script>
 <script defer src="../../retro/library.js"></script>
 </head>
-<body data-core="$core" data-kind="$kind" data-rom="$rom" data-digest="$digest" data-engine="$engine" data-files="$files">
+<body data-core="$core" data-kind="$kind" data-rom="$rom" data-digest="$digest" data-engine="$engine" data-files="$files" data-page-size="$page_size">
 <main>
 <header><a id="back" href="../../index.html">← Koleksi</a><strong>SolZ / $kind</strong></header>
 <h1>$title</h1>
@@ -25,6 +25,13 @@ $codec
   </div>
 </div>
 <section>
+  <details class="ps1" id="hardware">
+    <summary id="mode">PS1 · BIOS internal</summary>
+    <label id="paging"><input type="checkbox" id="full"> Muat seluruh disc jika pembacaan bertahap gagal (butuh lebih banyak RAM).</label>
+    <label>BIOS pribadi opsional · .bin 512 KiB<input type="file" id="bios" accept=".bin"></label>
+    <small>File hanya dipakai selama sesi ini. Dengan BIOS pribadi, gunakan memory card di dalam game. Snapshot dinonaktifkan agar BIOS tidak masuk cadangan.</small>
+    <button id="hle" hidden>Gunakan BIOS internal</button>
+  </details>
   <div class="line">
     <span id="status" role="status">Menyiapkan pemain</span>
     <button id="pause" disabled>Jeda</button>
@@ -77,6 +84,15 @@ Panah · <span class="cart">Z = B · X = A</span><span class="ps1">Z = × · X =
   <div id="list">
     <p id="policy"></p>
     <div id="rows"></div>
+    <div id="card" class="ps1" hidden>
+      <b>Memory card 1 · 128 KiB</b>
+      <p id="cardInfo">Gunakan fungsi simpan di dalam game. Ekspor kartu sebelum menggantinya.</p>
+      <div class="options">
+        <button id="cardOut">Ekspor .mcr</button>
+        <button id="cardIn">Impor kartu</button>
+        <input hidden type="file" id="cardFile" accept=".mcr,.mcd,.srm,application/octet-stream">
+      </div>
+    </div>
     <div class="options">
       <button id="import">Impor</button>
       <button id="export">Ekspor posisi kini</button>

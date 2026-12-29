@@ -1,16 +1,30 @@
 # SolZ · PS1, NES, Game Boy, GBC, GBA, DOS, Flash & HTML5
 
-## Phase 5 · PlayStation 1 eksperimental
+## Phase 5.1 · PS1, memory card dan disc besar
 
-[Unduh solz-phase5.zim](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase5.zim) · [SHA-256](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase5.zim.sha256) · [Kode game](examples/neon.c) · [Pembuat CD](examples/ps1.py)
+[Unduh solz-phase5-1.zim](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase5-1.zim) · [SHA-256](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase5-1.zim.sha256) · [Demo 5.0](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase5.zim) · [Kode game](examples/neon.c) · [Pembuat CD](examples/ps1.py)
 
-Buka **Orbit Arcade 5 → Puncak Neon → Mainkan** di Kiwix. Demo ini menjalankan program MIPS dari CD virtual CHD melalui PCSX ReARMed. Gambar, gerakan dan efek suara dihasilkan program PS1. Tidak perlu mengunduh ROM atau BIOS. Sun Circuit dan Pasang Surut ikut disertakan sebagai pembanding HTML5.
+Buka **Orbit Arcade 5.1 → Puncak Neon · ISO 64 MiB → Mainkan** di Kiwix. PCSX ReARMed menjalankan program MIPS dari disc virtual. Gambar, gerakan, efek suara dan akses kartu berasal dari program PS1. Mainkan langsung dengan BIOS internal. Sun Circuit dan Pasang Surut ikut disertakan sebagai pembanding HTML5.
 
-- Ambil rute melewati tiap petak paling banyak sekali. Nyalakan keempat sudut dengan **×**. **○** membatalkan langkah terakhir dan **Start** mengulang.
+- Lewati tiap petak paling banyak sekali. Nyalakan keempat sudut dengan **×**. Tekan **○** untuk membatalkan langkah terakhir atau **Start** untuk mengulang.
 - Papan berbentuk belah ketupat. Panah atas mengarah serong kanan atas, kanan menuju kanan bawah, bawah menuju kiri bawah dan kiri menuju kiri atas.
 - Pada keyboard gunakan tombol panah, **Z / X** untuk × / ○, **A / S** untuk □ / △, **Q / E** untuk L1 / R1, **W / R** untuk L2 / R2, Shift untuk Select dan Enter untuk Start.
-- Untuk menguji simpanan, nyalakan satu sudut, buka **Simpanan → Slot 1 → Simpan**, lalu kembali ke koleksi. Buka lagi dan pilih **Lanjutkan**. Coba juga ekspor dan impor file `.solzsave`. Lihat petunjuk simpanan di bawah sebelum pindah perangkat.
-- Jika WebView gagal menjalankan game, coba Kiwix Serve dan Chrome dengan WebGL aktif. Catat versi Kiwix, perangkat, apakah robot bisa bergerak dan bersuara, serta hasil simpan dan muat.
+
+### Uji penyimpanan di Android
+
+1. Nyalakan satu sudut, lalu tekan **△** untuk menulis ke memory card. Panah hijau di kanan atas berarti transfer berhasil. Silang merah berarti gagal. Demo hanya menggunakan blok pertama jika kosong atau sudah milik Puncak Neon.
+2. Kembali ke koleksi lewat **← Koleksi**, buka versi yang sama, pilih **Permainan baru**, lalu tekan **□**. Lampu dan posisi robot seharusnya kembali. Tombol △ dan □ khusus untuk demo ini. Game lain menggunakan menu simpan dan muat masing-masing.
+3. Buka **Simpanan → Ekspor .mcr** untuk mencadangkan seluruh kartu. Gunakan **Impor kartu** untuk mengganti kartu setelah konfirmasi. Format yang diterima berupa kartu mentah 128 KiB dengan ekstensi `.mcr`, `.mcd` atau `.srm`. SolZ memeriksa tanda pengenal dan checksum direktori. Pakai cadangan tepercaya.
+4. **Lanjutkan** dan slot manual memakai snapshot emulator yang terpisah dari kartu. Versi ISO dan CHD mempunyai kartu dan snapshot terpisah. Untuk memindahkan progres ke CHD, ekspor kartu ISO, buka game CHD, impor kartu, lalu tekan □. Game demo berubah sejak 5.0 sehingga simpanan demo lama tetap milik versi lama.
+
+Kartu dicadangkan saat jeda, saat meninggalkan game, saat halaman disembunyikan dan tiap 30 detik selama bermain. Tunggu sampai aksi simpan di dalam game selesai. Gunakan tombol kembali di dalam SolZ sebelum menutup aplikasi. Ekspor sebelum berpindah pembaca atau membersihkan data.
+
+### Disc besar dan BIOS pribadi
+
+- Mulai 16 MiB, SolZ memecah data disc menjadi bagian 512 KiB di ZIM. Semua trek berbagi cache 8 MiB. Ukuran ini hanya batas cache data disc. Emulator, buffer saat membaca dan WebView memakai RAM tambahan. Setiap bagian memiliki CRC32. Bagian yang seluruhnya nol hanya memerlukan header sehingga ISO uji 64 MiB muat dalam ZIM kecil.
+- Demo ISO memiliki program di dekat ujung disc, melintasi dua bagian. Tes membuka game melalui Kiwix Serve, memeriksa permintaan awal dan akhir, menyelesaikan permainan serta memulihkan kartu. Ini simulasi disc besar, dengan sedikit data permainan. Kecepatan game dengan banyak akses CD atau video perlu diuji terpisah.
+- Pembacaan bertahap memakai permintaan sinkron ke ZIM lokal. Beberapa pembaca bisa menolak atau tersendat. Jika gagal, muat ulang dan buka menu **PS1** sebelum bermain. Coba **Muat seluruh disc** jika RAM cukup, atau pilih **Puncak Neon · CHD**. File kecil tetap dimuat penuh.
+- Opsi **BIOS pribadi** menerima satu file `.bin` 512 KiB yang Anda pilih sebelum bermain. Gunakan salinan tepercaya milik sendiri. SolZ hanya memeriksa ekstensi dan ukuran. File dibaca langsung untuk sesi tersebut dan tidak dikemas dalam ZIM. Snapshot PCSX dapat berisi data BIOS, jadi mode ini hanya menyediakan memory card. Pilih BIOS lagi pada sesi berikutnya. Jalur ini diuji dengan program boot buatan sendiri. Kompatibilitas dengan BIOS konsol asli dan game komersial belum terverifikasi.
 
 ### Mengemas game PS1 sendiri
 
@@ -28,7 +42,7 @@ python solz.py pack "Disc 1.cue" demo.chd --zims ../ZIMS-solz -o ps1.zim
 | ISO | Data ISO 9660 dengan sektor 2048 byte. ISO tidak membawa trek audio terpisah. |
 | EXE | Program dengan header PS-X EXE. EXE DOS tetap menggunakan jalur DOS. |
 
-Folder atau ZIP dengan beberapa game perlu `solz.json`, misalnya `{"entry":"game.cue","title":"Demo"}`. Pemeriksaan struktur file tidak menjamin kompatibilitas. Dukungan saat ini mencakup satu CD per game, kontrol digital dan BIOS emulasi (HLE). BIOS eksternal, penggantian disc, analog serta impor kartu memori PS1 belum tersedia. Belum diuji dengan game komersial, trek CD audio asli, atau disc besar di perangkat Android. Batas input disc 1 GiB. Player membaca berkas secara bertahap jika didukung pembaca, tetapi semua data disc tetap berada di RAM selama bermain.
+Folder atau ZIP dengan beberapa game perlu `solz.json`, misalnya `{"entry":"game.cue","title":"Demo"}`. Pemeriksaan struktur file tidak menjamin kompatibilitas. Dukungan saat ini mencakup satu CD per game dan kontrol digital. Penggantian disc dan kontrol analog belum tersedia. Belum diuji dengan trek CD audio asli atau disc besar di perangkat Android. Batas input disc 1 GiB.
 
 Simpanan PS1 menggunakan snapshot terkompresi DEFLATE dalam `.solzsave` v2. Satu snapshot PCSX berukuran 4.25 MiB sebelum kompresi. Isi CUE yang dinormalisasi beserta ukuran dan isi semua trek menentukan identitas simpanan. Beralih dari CUE ke CHD atau mengompresi ulang CHD dapat mengubah identitas. Ekspor cadangan sebelum mengganti ZIM. Ukuran simpanan bergantung pada game dan kuota perangkat.
 
@@ -265,4 +279,4 @@ python -m playwright install chromium
 python tests/smoke.py --collection
 ```
 
-The [workflow](.github/workflows/phase0.yml) checks the [Phase 0 probe](PHASE0.md), Phases 1 through 5 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, console wins and restarts, emulator audio buffers, mute, save restoration, backup export and import, three DOS missions, HTML5 saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. Kiwix toolbar scroll reads during navigation and a first iframe load before viewer.js initializes are logged separately. The latter requires a working viewer callback and a loaded archive in the iframe by the end of the test. Native Kiwix apps and physical mobile hardware need separate validation.
+The [workflow](.github/workflows/phase0.yml) checks the [Phase 0 probe](PHASE0.md), Phases 1 through 5.1 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, console wins and restarts, emulator audio buffers, mute, save restoration, backup export and import, three DOS missions, HTML5 saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. Kiwix toolbar scroll reads during navigation and a first iframe load before viewer.js initializes are logged separately. The latter requires a working viewer callback and a loaded archive in the iframe by the end of the test. Native Kiwix apps and physical mobile hardware need separate validation.

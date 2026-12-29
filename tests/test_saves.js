@@ -147,3 +147,57 @@ test("bounded PS1 save compression is isolated from cartridge saves", async () =
     assert.throws(() => store.decode(JSON.stringify({...JSON.parse(text), data, crc})));
   }
 });
+
+test("PS1 disc cache reads across pages, validates CRC, evicts old pages and bounds seeks", () => {
+  const ps1 = readFileSync(join(__dirname, "../retro/ps1.js"), "utf8");
+  const pageSize = 512 * 1024;
+  const hits = [];
+  const env = {atob, btoa, Uint8Array, URL, document:{body:{dataset:{...game,core:"pcsx_rearmed"}},
+    baseURI:"https://kiwix.test/content/games/g001/index.html"}};
+  const {DiscCache, SolZStore} = runInNewContext(script + "\n" + ps1 + "\n({DiscCache,SolZStore})", env);
+  const calls = [];
+  const cache = new DiscCache(pageSize, e => calls.push(e));
+  const node = {stream_ops:{},mode:0o666};
+  const fs = {open:() => ({node}),close:() => {}};
+  const fileSize = pageSize*21+27;
+  cache.mount(fs, "/game.iso", "game.iso", fileSize);
+  env.XMLHttpRequest = class {
+    open(method, url, async) {
+      assert.equal(async, false);
+      this.index = Number(url.pathname.split(".").at(-2));
+      hits.push(this.index);
+    }
+    overrideMimeType() {}
+    send() {
+      this.status = 200;
+      const length = this.index === 21 ? 27 : pageSize;
+      const payload = String.fromCharCode(128+this.index).repeat(length);
+      const header = Buffer.alloc(5);
+      header[0] = 1;
+      header.writeUInt32LE(parseInt(SolZStore.checksum(payload),16),1);
+      this.responseText = header.toString("latin1") + payload;
+    }
+  };
+  const dst = new Uint8Array(8);
+  function read(position) { return node.stream_ops.read({}, dst, 0, 8, position); }
+  assert.equal(read(pageSize-2),8);
+  assert.deepEqual(Array.from(dst), [128,128,129,129,129,129,129,129]);
+  assert.equal(read(0),8);
+  assert.deepEqual(hits,[0,1]);
+  for(let i=2;i<17;i++) assert.equal(read(i*pageSize),8);
+  assert.equal(cache.cache.size,16);
+  assert.ok(cache.cache.has("game.iso.0.part"));
+  assert.ok(!cache.cache.has("game.iso.1.part"));
+  assert.equal(read(fileSize-2),2);
+  assert.equal(read(fileSize),0);
+  assert.deepEqual(calls,[]);
+  env.XMLHttpRequest.prototype.send = function() {
+    this.status = 200;
+    this.responseText = "\x00".repeat(5);
+  };
+  assert.equal(read(18*pageSize),0);
+  assert.equal(calls.length,1);
+  assert.match(calls[0].message,/rusak/);
+  assert.equal(read(19*pageSize),0);
+  assert.equal(calls.length,1);
+});

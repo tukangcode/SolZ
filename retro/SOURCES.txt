@@ -1,5 +1,5 @@
-SolZ Phase 5 • offline console player
-https://github.com/tukangcode/SolZ/tree/experiment/phase-5
+SolZ Phase 5.1 • offline console player
+https://github.com/tukangcode/SolZ/tree/experiment/phase-5.1
 Original cartridges in examples/cartridges.py, lagoon.py, flight.py and flight.s.
 Puncak Neon in examples/neon.c and examples/ps1.py. No console BIOS included.
 

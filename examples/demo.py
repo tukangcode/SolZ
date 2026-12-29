@@ -79,17 +79,23 @@ def demo(zims, flash=False, dos=False, retro=False, ps1=False):
             work = Path(temp) / "build"
             work.mkdir()
             build(work)
-            neon = Path(temp) / "Puncak Neon"
-            neon.mkdir()
-            copyfile(work / "disc.chd", neon / "disc.chd")
-            copyfile(ROOT / "examples/neon.svg", neon / "cover.svg")
-            (neon / "solz.json").write_text(json.dumps({
-                "title": "Puncak Neon", "entry": "disc.chd", "cover": "cover.svg",
-                "description": "Nyalakan empat sudut dengan ×. Gunakan panah dan lewati tiap petak sekali. ○ mundur satu langkah. Start mengulang."
-            }), encoding="utf8")
-            games.insert(0, neon)
-            title = "Orbit Arcade 5"
-            output = "solz-phase5.zim"
+            for index, (ext, label, info) in enumerate([
+                ("iso", "ISO 64 MiB", "Uji cache 8 MiB."),
+                ("chd", "CHD", "Versi ringkas dengan kartu terpisah."),
+            ]):
+                neon = Path(temp) / ("Neon-" + ext)
+                neon.mkdir()
+                entry = "disc." + ext
+                copyfile(work / entry, neon / entry)
+                copyfile(ROOT / "examples/neon.svg", neon / "cover.svg")
+                (neon / "solz.json").write_text(json.dumps({
+                    "title": "Puncak Neon · " + label, "entry": entry, "cover": "cover.svg",
+                    "description": info + " Nyalakan empat sudut dengan ×. Panah untuk bergerak, ○ mundur. "
+                    "△ simpan ke kartu, □ muat, Start ulang.",
+                }), encoding="utf8")
+                games.insert(index, neon)
+            title = "Orbit Arcade 5.1"
+            output = "solz-phase5-1.zim"
         subprocess.run([sys.executable, ROOT / "solz.py", "pack", *games,
                         "--zims", zims, "--title", title, "--strict", "--force",
                         "-o", ROOT / "dist" / output], check=True)

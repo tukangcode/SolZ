@@ -21,7 +21,7 @@ from game_input import CHUNK, prepare
 ROOT = Path(__file__).resolve().parent
 EXTRA = {
     **{ext: "application/octet-stream" for ext in retro_pack.CARTRIDGES |
-       {".chd", ".iso", ".cue", ".bin", ".exe"}},
+       {".chd", ".iso", ".cue", ".bin", ".exe", ".part"}},
     ".data": "application/octet-stream",
     ".jsdos": "application/zip",
     ".swf": "application/x-shockwave-flash",

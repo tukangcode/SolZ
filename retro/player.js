@@ -10,9 +10,11 @@ const active = new Map();
 const transitions = new Map();
 const advance = document.body.dataset.kind === "GBA";
 const ps1 = document.body.dataset.kind === "PS1";
+let privateBios = null;
 document.querySelectorAll(ps1 ? ".cart" : ".ps1").forEach(el => el.remove());
 if (!advance && !ps1) document.querySelectorAll(".shoulder").forEach(el => el.remove());
 if (ps1) {
+  setupHardware();
   for (const [id, text] of [[0,"×"], [8,"○"], [10,"L1"], [11,"R1"]])
     document.querySelector('button[data-id="' + id + '"]').textContent = text;
 }
@@ -196,15 +198,17 @@ function setPaused(value) {
 }
 
 function snapshot() {
-  if (!ready || !stateSize) throw Error("Snapshot belum tersedia.");
+  if (!ready || !stateSize || privateBios) throw Error("Snapshot belum tersedia.");
   const bytes = player.gameManager.getState();
   if (bytes.length !== stateSize) throw Error("Ukuran snapshot berubah.");
   return bytes;
 }
 
 function restore(bytes) {
+  if (privateBios) throw Error("Gunakan memory card dengan BIOS pribadi.");
   saves.validate(bytes);
   if (bytes.length !== stateSize) throw Error("Ukuran simpanan tidak cocok dengan game.");
+  if (ps1 && engaged) flushCard(true);
   release();
   player.gameManager.loadState(bytes);
   engaged = false;
@@ -214,12 +218,16 @@ function restore(bytes) {
 
 async function checkpoint(urgent = false) {
   // Opening the game to look around must not replace a previous autosave.
-  if (!ready || !engaged || !stateSize) return true;
+  if (!ready || !engaged) return true;
   try {
+    const cardWrite = ps1 ? flushCard(urgent) : true;
+    if (!stateSize) return await cardWrite;
     const persisted = await saves.write(0, snapshot(), urgent);
+    const cardSaved = await cardWrite;
     if (!persisted) note("Simpanan sementara. Ekspor sebelum keluar.");
+    else if (!cardSaved) note("Snapshot tersimpan. Ekspor kartu sebelum keluar.");
     else if (!player.paused) statusText.textContent = "Tersimpan " + clock(saves.slots[0].time);
-    return persisted;
+    return persisted && cardSaved;
   } catch (error) {
     note(error.message);
     return false;
@@ -255,46 +263,9 @@ function fail(error) {
 }
 byId("retry").onclick = () => location.reload();
 
-// Preallocate one MEMFS file per disc component. Never build a second
-// whole-disc buffer or pass a raw CD through the generic archive decoder.
-async function mountDisc(emulator, progress) {
-  const fs = emulator.gameManager.FS;
-  const {rom, files} = document.body.dataset;
-  const parts = Object.entries(JSON.parse(files));
-  const total = parts.reduce((n, [, size]) => n + size, 0);
-  let loaded = 0;
-  emulator.fileName = emulator.getBaseFileName(true);
-  for (const [name, size] of parts) {
-    const url = new URL(name, document.baseURI);
-    const response = await fetch(url, {redirect:"error"});
-    if (!response.ok) throw Error("Missing PS1 file " + name);
-    const path = "/" + (name === rom ? emulator.fileName : name);
-    const stream = fs.open(path, "w");
-    let offset = 0;
-    function write(chunk) {
-      if (offset + chunk.length > size || fs.write(stream, chunk, 0, chunk.length, offset) !== chunk.length)
-        throw Error("Invalid PS1 file size");
-      offset += chunk.length;
-      loaded += chunk.length;
-      progress(Math.floor(loaded * 100 / total));
-    }
-    try {
-      fs.truncate(path, size);
-      if (response.body?.getReader) {
-        const reader = response.body.getReader();
-        for (;;) {
-          const {value, done} = await reader.read();
-          if (done) break;
-          write(value);
-        }
-      } else write(new Uint8Array(await response.arrayBuffer()));
-      if (offset !== size) throw Error("Incomplete PS1 file " + name);
-    } finally { fs.close(stream); }
-  }
-}
-
 async function launch(bytes) {
   start.disabled = true;
+  if (ps1) byId("hardware").hidden = true;
   byId("new").hidden = true;
   byId("library").disabled = true;
   byId("last").textContent = ps1 ? "Membaca game PS1 dari ZIM" : "Membaca kartrid dari ZIM";
@@ -302,9 +273,13 @@ async function launch(bytes) {
   statusText.textContent = "Memuat…";
   let timeout, failed = false, lastPercent = -1;
   function abort(error) {
+    if (failed) return;
+    if (ready) player.pause();
     failed = true;
     clearTimeout(timeout);
     fail(error);
+    if (ps1 && Number(document.body.dataset.pageSize) && !byId("full").checked)
+      note("Gagal membaca disc. Muat ulang, lalu pilih Muat seluruh disc di menu PS1.");
   }
   function progress(percent) {
     clearTimeout(timeout);
@@ -327,11 +302,13 @@ async function launch(bytes) {
     // emulated mixer a little extra headroom on phones.
     window.EJS_GameManager = class extends window.EJS_GameManager {
       getRetroArchCfg() {
-        return super.getRetroArchCfg().replace("audio_latency = 64", "audio_latency = 96")
+        let cfg = super.getRetroArchCfg();
+        if (ps1) cfg = cfg.replace("block_sram_overwrite = false", "block_sram_overwrite = true");
+        return cfg.replace("audio_latency = 64", "audio_latency = 96")
           + 'suspend_screensaver_enable = "false"\n';
       }
       mountFileSystems() {
-        if (saves.db) return super.mountFileSystems();
+        if (!ps1 && saves.db) return super.mountFileSystems();
         this.mkdir("/data");
         this.mkdir("/data/saves");
         // GameManager unmounts this path on exit even without IndexedDB.
@@ -343,7 +320,11 @@ async function launch(bytes) {
       checkForUpdates() {}
       async downloadRom() {
         if (!ps1) return super.downloadRom();
-        try { await mountDisc(this, progress); }
+        try {
+          await cardStore.mount(this.gameManager.FS);
+          if (privateBios) this.gameManager.FS.writeFile("/scph5501.bin", new Uint8Array(await privateBios.arrayBuffer()));
+          await mountDisc(this, progress, abort);
+        }
         catch (error) { abort(error); }
       }
       startGame() {
@@ -393,17 +374,23 @@ async function launch(bytes) {
       statusText.textContent = "Siap";
       updateSound();
       try {
-        if (!player.gameManager.supportsStates()) throw Error();
-        const sample = player.gameManager.getState();
-        saves.validate(sample);
-        stateSize = sample.length;
-        if (bytes) restore(bytes);
+        if (ps1 && cardStore.last && !sameCard(player.gameManager.getSaveFile(), cardStore.last))
+          loadCard(player.gameManager, cardStore.last);
+        if (privateBios) {
+          checkCard(player.gameManager.getSaveFile());
+          note("BIOS pribadi · Simpan melalui memory card di dalam game.");
+        } else {
+          if (!player.gameManager.supportsStates()) throw Error();
+          const sample = player.gameManager.getState();
+          saves.validate(sample);
+          stateSize = sample.length;
+          if (bytes) restore(bytes);
+        }
         interval = setInterval(() => {
           if (!player.paused && !document.hidden) checkpoint();
         }, 30000);
       } catch (error) {
         if (ps1 && !stateSize) {
-          player.pause();
           return abort(error);
         }
         note(bytes ? "Gagal memuat simpanan. File asli tetap ada." : "Snapshot tidak tersedia untuk game ini.");
