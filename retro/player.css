@@ -54,8 +54,8 @@ button.primary,#download{background:var(--accent);color:#162931;border-color:#00
 #level{font:600 13px monospace;width:4ch;color:var(--soft)}
 footer{text-align:center;font-size:13px;color:var(--soft)}
 p{color:#fcf6db;font-size:15px;overflow-wrap:anywhere;margin:10px 0}
-#note,#message{font-size:14px;color:var(--accent);text-align:center}
-#note:not(:empty),#message:not(:empty){padding-top:8px}
+#note,#message,#storageNotice{font-size:14px;color:var(--accent);text-align:center}
+#note:not(:empty),#message:not(:empty),#storageNotice:not(:empty){padding-top:8px}
 dialog{width:min(96%,480px);max-height:92vh;max-height:92dvh;overflow:auto;margin:auto;padding:16px;border-radius:20px;background:var(--panel);color:#fcf6db;border:1px solid var(--border);box-shadow:0 12px 50px #0008}
 dialog::backdrop{background:#030d12bf}
 dialog button,dialog select{font-size:14px;padding:7px 10px;border-radius:10px}

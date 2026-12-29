@@ -258,11 +258,21 @@ def retro_play(page, base, zim, mobile, requests):
         activate(root.locator("header a"))
         expect(cards).to_have_count(count)
     if ps1:
+        if mobile:
+            # Simulate a reader with both storage APIs disabled for the CHD.
+            page.add_init_script("""if (location.pathname.endsWith('/games/g002/index.html')) {
+                for (const key of ['indexedDB', 'localStorage']) {
+                    Object.defineProperty(window, key, {get() { throw new Error('storage blocked'); }});
+                }
+            }""")
         activate(cards.nth(1))
         expect(root.locator("#start")).to_contain_text("Mainkan")
+        expect(root.locator("#start")).to_be_enabled()
         root.locator("#bios").set_input_files({"name":"bad.bin", "mimeType":"application/octet-stream",
                                                "buffer": b"too small"})
         expect(root.locator("#note")).to_contain_text("512 KiB")
+        if mobile:
+            expect(root.locator("#storageNotice")).to_contain_text("Penyimpanan sementara")
         click("#start")
         expect(root.locator("#status")).to_have_text("Siap", timeout=30000)
         page.wait_for_timeout(600)
@@ -270,6 +280,9 @@ def retro_play(page, base, zim, mobile, requests):
         assert any(u.endswith("/game.chd") for u in requests)
         assert canvas.evaluate("() => player.gameManager.getSaveFile()[128]") == 0xa0
         click("#back")
+        if mobile:
+            expect(root.locator("#question")).to_contain_text("belum tersimpan")
+            click("#yes")
         expect(cards).to_have_count(count)
     activate(cards.nth(2 if ps1 else len(games)))
     expect(root.locator("#wasm")).to_have_attribute("data-status", "lulus")

@@ -28,7 +28,6 @@ function renderSlots() {
   byId("policy").textContent = session
     ? "Hanya sesi ini. Ekspor simpanan sebelum keluar."
     : "Otomatis tiap 30 detik saat bermain, saat jeda dan saat pindah aplikasi.";
-  if (session) note("Penyimpanan sementara. Ekspor sebelum keluar.");
   rows.forEach((row, slot) => {
     const save = saves.slots[slot];
     row.querySelector("small").textContent = save ? dateLabel(save.time) : "Kosong";
@@ -249,5 +248,10 @@ saves.open().then(() => {
   start.disabled = false;
   libraryButton.disabled = false;
   statusText.textContent = "Siap dimainkan";
-  if (saves.damaged) note("Ada simpanan yang tidak bisa dibaca. Coba pulihkan dari cadangan.");
+  // Storage opens asynchronously. Keep its status separate from validation
+  // and audio feedback, including when a reader refuses persistent storage.
+  const warnings = [];
+  if (saves.storage === "session") warnings.push("Penyimpanan sementara. Ekspor sebelum keluar.");
+  if (saves.damaged) warnings.push("Ada simpanan yang tidak bisa dibaca. Coba pulihkan dari cadangan.");
+  byId("storageNotice").textContent = warnings.join(" ");
 });
