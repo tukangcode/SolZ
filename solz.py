@@ -19,6 +19,8 @@ import retro_pack
 from game_input import CHUNK, prepare
 
 ROOT = Path(__file__).resolve().parent
+VERSION = "1.0.0"
+FROZEN = getattr(sys, "frozen", False)
 EXTRA = {
     **{ext: "application/octet-stream" for ext in retro_pack.CARTRIDGES |
        {".chd", ".iso", ".cue", ".bin", ".exe", ".part"}},
@@ -94,13 +96,16 @@ def verify(archive_path, web, mimes):
 
 
 def write_zim(zims, web, pending, title):
-    if not (zims / "luna/core/zim_builder.py").is_file():
-        raise ValueError("Pass --zims /path/to/ZIMS (see README)")
-    sys.path.insert(0, str(zims))
-    try:
+    if FROZEN:
         from luna.core import zim_builder as luna
-    finally:
-        sys.path.pop(0)
+    else:
+        if not (zims / "luna/core/zim_builder.py").is_file():
+            raise ValueError("Pass --zims /path/to/ZIMS (see README)")
+        sys.path.insert(0, str(zims))
+        try:
+            from luna.core import zim_builder as luna
+        finally:
+            sys.path.pop(0)
     old = luna.MIMES
     try:
         luna.MIMES = {**old, **EXTRA}
@@ -150,7 +155,7 @@ def run(args):
                 retro_pack.install(web, consoles)
             catalog(web, title, games)
             pending = root / output.name
-            write_zim(args.zims.resolve(), web, pending, title)
+            write_zim(None if FROZEN else args.zims.resolve(), web, pending, title)
             if output.exists() and not args.force:
                 raise FileExistsError(output)
             os.replace(pending, output)
@@ -159,6 +164,7 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", action="version", version=f"SolZ {VERSION}")
     commands = parser.add_subparsers(dest="command", required=True)
     for command in ("check", "pack"):
         sub = commands.add_parser(command)
@@ -167,7 +173,8 @@ def main():
         if command == "pack":
             sub.add_argument("-o", "--output", type=Path, required=True)
             sub.add_argument("--title", default="Koleksi game")
-            sub.add_argument("--zims", type=Path, default=ROOT.parent / "ZIMS")
+            if not FROZEN:
+                sub.add_argument("--zims", type=Path, default=ROOT.parent / "ZIMS")
             sub.add_argument("--force", action="store_true")
     try:
         run(parser.parse_args())

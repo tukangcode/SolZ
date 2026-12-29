@@ -1,5 +1,19 @@
 # SolZ · PS1, NES, Game Boy, GBC, GBA, DOS, Flash & HTML5
 
+## SolZ v1.0.0 · Stable
+
+[Unduh rilis stabil dan checksum](https://github.com/tukangcode/SolZ/releases/tag/v1.0.0) · [Catatan rilis](release/NOTES.md) · [Panduan singkat](release/QUICKSTART.txt)
+
+SolZ mengemas game tepercaya menjadi ZIM offline untuk Kiwix. Nomor fase di bawah menunjukkan urutan pengembangan. Rilis pertama ini mencakup fitur hingga Phase 5.1.
+
+| Untuk | Unduh | Cara mulai |
+| --- | --- | --- |
+| Android dan pembaca Kiwix | [Demo PS1](https://github.com/tukangcode/SolZ/releases/download/v1.0.0/solz-phase5-1.zim) atau [demo NES dan Game Boy](https://github.com/tukangcode/SolZ/releases/download/v1.0.0/solz-phase4-2.zim) | Buka berkas ZIM di Kiwix dan pilih game. |
+| Windows x64 | [CLI Windows](https://github.com/tukangcode/SolZ/releases/download/v1.0.0/SolZ-v1.0.0-windows-x64.zip) | Ekstrak semua, buka PowerShell di folder SolZ dan jalankan `.\solz.exe pack .\example -o .\koleksi.zim`. |
+| Linux x64 | [CLI Linux](https://github.com/tukangcode/SolZ/releases/download/v1.0.0/SolZ-v1.0.0-linux-x64.tar.gz) | Ekstrak semua, buka terminal di folder SolZ dan jalankan `./solz pack ./example -o ./koleksi.zim`. |
+
+Program CLI menyertakan Python, Luna, libzim, dan runtime game. Biarkan folder `_internal` di samping program. Gunakan `--version` untuk mengecek versi dan `pack --help` untuk melihat opsi. Contoh `python solz.py` dan `--zims` di bawah ditujukan bagi pengguna kode sumber. Ganti `python solz.py` dengan program CLI dan hilangkan `--zims` beserta lokasinya jika memakai paket rilis.
+
 ## Phase 5.1 · PS1, memory card dan disc besar
 
 [Unduh solz-phase5-1.zim](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase5-1.zim) · [SHA-256](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase5-1.zim.sha256) · [Demo 5.0](https://raw.githubusercontent.com/tukangcode/SolZ/downloads/solz-phase5.zim) · [Kode game](examples/neon.c) · [Pembuat CD](examples/ps1.py)
@@ -280,3 +294,16 @@ python tests/smoke.py --collection
 ```
 
 The [workflow](.github/workflows/phase0.yml) checks the [Phase 0 probe](PHASE0.md), Phases 1 through 5.1 on Kiwix Serve 3.8.2 and 4.0.0. It tests the direct content URL, viewer navigation, desktop and simulated touch, search, console wins and restarts, emulator audio buffers, mute, save restoration, backup export and import, three DOS missions, HTML5 saved progress and an unchanged archive digest. External browser requests are blocked and fail the test. Kiwix toolbar scroll reads during navigation and a first iframe load before viewer.js initializes are logged separately. The latter requires a working viewer callback and a loaded archive in the iframe by the end of the test. Native Kiwix apps and physical mobile hardware need separate validation.
+
+### Rebuild the standalone CLI
+
+Use a clean SolZ checkout on Windows x64 or Linux x64, the pinned ZIMS checkout above, and Python 3.12 in a virtual environment. The official Linux build uses Ubuntu 24.04. Keep the output for each operating system on its own runner.
+
+```sh
+npm ci --ignore-scripts --no-fund --no-audit
+python retro_pack.py
+python -m pip install -r requirements.txt pyinstaller==6.16.0
+python release/build_cli.py --zims ../ZIMS-solz
+```
+
+The builder extracts the archive outside the source tree and runs the packaged executable to create and verify a mixed collection. Verified archives go to `packages/`. The release workflow checks both CLI builds and the Kiwix matrix before publishing. The workflow only publishes on an explicitly marked versioned merge to main.

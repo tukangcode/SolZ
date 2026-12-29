@@ -111,3 +111,93 @@ jobs:
           git add -- solz-phase5-1.zim solz-phase5-1.zim.sha256
           git commit -m "Publish verified SolZ PS1 paging and card demo from ${GITHUB_SHA}"
           git push origin HEAD:refs/heads/downloads
+
+  cli:
+    name: Build and test CLI on ${{ matrix.os }}
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: tukangcode/ZIMS
+          ref: 7b79f393cd9835fae56d73765b0b0ea5fd6b6c55
+          path: .zims
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Prepare the same offline engines used by the demos
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          python retro_pack.py
+      - name: Build and exercise an extracted CLI in a clean directory
+        run: |
+          python -m pip install -r requirements.txt pyinstaller==6.16.0
+          python release/build_cli.py --zims .zims
+      - uses: actions/upload-artifact@v6
+        with:
+          name: SolZ-CLI-${{ matrix.os }}
+          path: packages/
+          if-no-files-found: error
+
+  stable:
+    name: Publish stable release
+    needs: [play, cli]
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      github.repository == 'tukangcode/SolZ' &&
+      contains(github.event.head_commit.message, '[release v1.0.0]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    concurrency: solz-stable-release
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-tags: true
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: SolZ-CLI-*
+          merge-multiple: true
+          path: builds
+      - uses: actions/download-artifact@v7
+        with:
+          name: SolZ-Phase5-1-Kiwix-4.0.0
+          path: tested
+      - name: Verify tested artifacts and prepare checksums
+        run: |
+          set -euo pipefail
+          test "$(python3 solz.py --version)" = "SolZ 1.0.0"
+          if git rev-parse -q --verify refs/tags/v1.0.0; then
+            echo "Refusing to replace existing v1.0.0 tag"
+            exit 1
+          fi
+          (cd tested && sha256sum -c SHA256SUMS.txt)
+          mkdir assets
+          cp builds/SolZ-v1.0.0-{windows-x64.zip,linux-x64.tar.gz} assets/
+          cp tested/solz-phase{1,2,3-input,4-2,5-1}.zim assets/
+          cd assets
+          sha256sum * > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Release the tested merge commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create v1.0.0 assets/* --target "$GITHUB_SHA" --latest \
+            --title "SolZ v1.0.0 · Stable" --notes-file release/NOTES.md
+          gh release view v1.0.0 --json url,tagName,isDraft,isPrerelease,assets
