@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="id"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' blob: 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
+<title>$title · SolZ</title>
+<link rel="stylesheet" href="../../retro/emulator.css">
+<link rel="stylesheet" href="../../retro/player.css">
+<script defer src="../../retro/saves.js"></script>
+$codec
+<script defer src="../../retro/player.js"></script>
+<script defer src="../../retro/library.js"></script>
+</head>
+<body data-core="$core" data-kind="$kind" data-rom="$rom" data-digest="$digest" data-engine="$engine" data-files="$files" data-page-size="$page_size">
+<main>
+<header><a id="back" href="../../index.html">← Koleksi</a><strong>SolZ / $kind</strong></header>
+<h1>$title</h1>
+<div class="screen">
+  <div id="game"></div>
+  <button id="resume" hidden>▶ Lanjut</button>
+  <div id="launch">
+    <small id="last">Memeriksa simpanan…</small>
+    <button id="start" class="primary" disabled>▶ Mainkan</button>
+    <button id="new" hidden>Permainan baru</button>
+  </div>
+</div>
+<section>
+  <details class="ps1" id="hardware">
+    <summary id="mode">PS1 · BIOS internal</summary>
+    <label id="paging"><input type="checkbox" id="full"> Muat seluruh disc jika pembacaan bertahap gagal (butuh lebih banyak RAM).</label>
+    <label>BIOS pribadi opsional · .bin 512 KiB<input type="file" id="bios" accept=".bin"></label>
+    <small>File hanya dipakai selama sesi ini. Dengan BIOS pribadi, gunakan memory card di dalam game. Snapshot dinonaktifkan agar BIOS tidak masuk cadangan.</small>
+    <button id="hle" hidden>Gunakan BIOS internal</button>
+  </details>
+  <div class="line">
+    <span id="status" role="status">Menyiapkan pemain</span>
+    <button id="pause" disabled>Jeda</button>
+    <button id="library" aria-haspopup="dialog" disabled>Simpanan</button>
+    <button id="retry" hidden>Muat ulang</button>
+  </div>
+  <div class="pad">
+    <div class="cross">
+      <button data-id="4" aria-label="Atas"></button>
+      <button data-id="6" aria-label="Kiri"></button>
+      <button data-id="7" aria-label="Kanan"></button>
+      <button data-id="5" aria-label="Bawah"></button>
+    </div>
+    <div class="action">
+      <button data-id="0">B</button><button data-id="8">A</button>
+      <button class="ps1" data-id="1" aria-label="Kotak">□</button>
+      <button class="ps1" data-id="9" aria-label="Segitiga">△</button>
+    </div>
+  </div>
+  <div class="system">
+    <button class="ps1 shoulder" data-id="12">L2</button>
+    <button class="shoulder" data-id="10">L</button>
+    <button data-id="2">Select</button><button data-id="3">Start</button>
+    <button class="shoulder" data-id="11">R</button>
+    <button class="ps1 shoulder" data-id="13">R2</button>
+  </div>
+  <div class="sound">
+    <button id="mute" aria-label="Bisukan suara" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path fill="currentColor" d="M2 8h4l6-5v18l-6-5H2z"/>
+        <g stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round">
+          <path class="waves" d="M15 8q4 4 0 8M18 5q7 7 0 14"/>
+          <path class="silent" d="m16 9 6 6m0-6-6 6"/>
+        </g>
+      </svg>
+    </button>
+    <input id="volume" type="range" min="0" max="100" value="60" aria-label="Volume">
+    <span id="level">60%</span>
+    <button id="test" disabled>Tes audio</button>
+  </div>
+  <div id="storageNotice" aria-live="polite"></div>
+  <div id="note" aria-live="polite"></div>
+</section>
+<footer><p>$description</p>
+Panah · <span class="cart">Z = B · X = A</span><span class="ps1">Z = × · X = ○ · A = □ · S = △</span> · Shift = Select · Enter = Start<span class="cart shoulder"><br>Q = L · E = R</span><span class="ps1"><br>Q / E = L1 / R1 · W / R = L2 / R2</span><br>
+<a href="../../retro/SOURCES.txt">EmulatorJS $engine dan sumber</a></footer>
+</main>
+
+<dialog id="saves" aria-labelledby="heading">
+  <div class="top"><h2 id="heading">Simpanan</h2><button id="close" aria-label="Tutup">×</button></div>
+  <div id="list">
+    <p id="policy"></p>
+    <div id="rows"></div>
+    <div id="card" class="ps1" hidden>
+      <b>Memory card 1 · 128 KiB</b>
+      <p id="cardInfo">Gunakan fungsi simpan di dalam game. Ekspor kartu sebelum menggantinya.</p>
+      <div class="options">
+        <button id="cardOut">Ekspor .mcr</button>
+        <button id="cardIn">Impor kartu</button>
+        <input hidden type="file" id="cardFile" accept=".mcr,.mcd,.srm,application/octet-stream">
+      </div>
+    </div>
+    <div class="options">
+      <button id="import">Impor</button>
+      <button id="export">Ekspor posisi kini</button>
+      <button id="reset">Menu awal</button>
+    </div>
+  </div>
+  <div id="transfer" hidden>
+    <p id="help"></p>
+    <div id="receive">
+      <label>File .solzsave<input type="file" id="file"></label>
+      <label>Tujuan <select id="target">
+        <option value="1">Slot 1</option><option value="2">Slot 2</option><option value="3">Slot 3</option>
+      </select></label>
+    </div>
+    <a id="download" class="primary" download hidden>Unduh .solzsave</a>
+    <details id="alternate">
+      <summary>Pakai teks cadangan</summary>
+      <textarea id="code" aria-label="Teks cadangan" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <button id="copy">Salin teks</button>
+    </details>
+    <div class="options"><button id="cancel">Kembali</button><button id="apply" class="primary">Impor ke slot</button></div>
+  </div>
+  <div id="confirm" hidden>
+    <p id="question"></p>
+    <div class="options"><button id="no">Batal</button><button id="yes" class="primary">Ganti</button></div>
+  </div>
+  <div id="message" aria-live="polite"></div>
+</dialog>
+<template id="slot">
+  <div class="row">
+    <div class="meta"><b></b><small></small></div>
+    <button class="write">Simpan</button><button class="read">Muat</button>
+    <button class="send">Ekspor</button>
+  </div>
+</template>
+</body></html>

@@ -1,0 +1,40 @@
+SolZ 1.0.0  |  Pembuat ZIM game offline
+
+Ekstrak seluruh arsip. Biarkan folder _internal di samping program.
+Buka terminal di folder SolZ. Tidak perlu menginstal Python, npm atau ZIMS.
+
+Windows x64 (PowerShell)
+  .\solz.exe --version
+  .\solz.exe check .\example --strict
+  .\solz.exe pack .\example -o .\koleksi.zim
+
+Linux x64
+  ./solz --version
+  ./solz check ./example --strict
+  ./solz pack ./example -o ./koleksi.zim
+
+Buka koleksi.zim di Kiwix. Contoh Pasang Surut sudah disertakan.
+Ganti example dengan folder atau berkas game tepercaya milik Anda. Untuk
+koleksi, berikan beberapa input sebelum -o. Pilih lokasi keluaran di luar
+folder game. Gunakan nama baru agar arsip yang sudah ada tetap aman.
+
+Di Android, unduh berkas .zim dari halaman rilis dan buka di Kiwix.
+Cadangkan simpanan sebelum membersihkan penyimpanan atau pindah perangkat.
+Baca README.md untuk format, kontrol, batasan dan petunjuk BIOS pribadi.
+
+Sumber dan keterangan komponen
+  https://github.com/tukangcode/SolZ/tree/v1.0.0
+  https://github.com/tukangcode/ZIMS/tree/7b79f393cd9835fae56d73765b0b0ea5fd6b6c55
+  https://github.com/openzim/python-libzim/tree/v4.1.0
+  https://github.com/ruffle-rs/ruffle
+  https://github.com/js-dos/emulators/tree/v8.5.3
+  https://github.com/101arrowz/fflate
+  _internal/retro/SOURCES.txt
+  _internal/dos/SOURCES.txt
+  licenses/
+  source/ZIMS/LICENSES/
+  _internal/node_modules/
+
+Luna dan libzim menggunakan GPL-3.0-or-later. Setiap runtime menyertakan
+pemberitahuan lisensinya. Paket tidak menyertakan BIOS konsol atau game
+komersial.

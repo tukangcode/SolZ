@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pasang Surut</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#102437,#064955);color:#dffdf8;font:17px system-ui,sans-serif;text-align:center;min-height:100vh}
+main{margin:auto;width:min(91%,740px);padding:6vh 0}
+h1{font-size:clamp(36px,8vw,69px);letter-spacing:-.055em;margin:12px 0 0}
+p{line-height:1.5;margin:10px 0 28px}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(7px,2vw,16px)}
+button{font:bold 17px system-ui;background:#b6f6dc;border:2px solid #8bdcca;color:#102437;border-radius:14px;padding:12px 24px;cursor:pointer}
+.board button{aspect-ratio:4/5;padding:0;font-size:clamp(28px,7vw,62px);background:repeating-radial-gradient(circle at 50% 110%,#10596b 0 7px,#156b78 8px 12px);color:#95dfd9}
+.board .open{background:#fff2c2;color:#174c5e}
+.board .pair{background:#4deecc;color:#123745}
+button:focus-visible{outline:3px solid #ffbb54;outline-offset:2px}
+small{font:700 13px monospace;letter-spacing:.2em;color:#83dfcb}
+#status{margin:24px 0}
+</style></head><body>
+<main>
+<small>LAUT &nbsp; / &nbsp; 04 PASANG</small>
+<h1>Pasang Surut</h1>
+<p>Buka dua kartu. Cocokkan semua pasangan dengan langkah sesedikit mungkin.</p>
+<div class="board"></div><p role="status" id="status">Memuat…</p>
+<button id="again">Acak ulang</button>
+</main><script type="module" src="./tide.mjs"></script></body></html>

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" width="640" height="320">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#151137"/><stop offset=".7" stop-color="#9f488e"/><stop offset="1" stop-color="#351859"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffdf66"/><stop offset="1" stop-color="#ff3271"/>
+    </linearGradient>
+    <g id="tile" stroke="#76adff" stroke-width="3">
+      <path d="M0 0 77-37 154 0 154 29 77 66 0 29Z" fill="#252363"/>
+      <path d="M0 0 77-37 154 0 77 37Z" fill="#3a397e"/>
+    </g>
+    <g id="star" fill="#fff9de"><path d="M-2-8H2V-2H8V2H2V8H-2V2H-8V-2H-2Z"/></g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H640V320H0Z"/>
+  <circle cx="330" cy="144" r="120" fill="url(#sun)"/>
+  <path fill="none" stroke="#822f78" stroke-width="7" d="M200 122H460M200 144H460M200 166H460M200 188H460"/>
+  <path fill="#241944" d="M0 109H32V138H62V77H84V60H90V77H111V174H128V140H169V165H193V123H229V181H420V145H449V167H470V114H509V95H533V76H541V95H556V172H584V131H614V83H640V320H0Z"/>
+  <path stroke="#fb68a1" stroke-width="8" stroke-dasharray="12 7" d="M70 92H107M70 111H107M70 130H107M478 129H504M518 112H550M518 131H550M518 150H550"/>
+  <use href="#star" x="182" y="58"/><use href="#star" x="459" y="40"/><use href="#star" x="36" y="188"/><use href="#star" x="582" y="65"/>
+  <use href="#tile" x="83" y="219"/><use href="#tile" x="405" y="219"/>
+  <path d="M125 219 160 202 195 219 160 236Z M447 219 482 202 517 219 482 236Z" fill="#ffbc55"/>
+  <use href="#tile" x="164" y="258"/><use href="#tile" x="324" y="258"/>
+  <use href="#tile" x="244" y="219"/>
+  <path fill="#63f9db" d="M262 219 321 191 380 219 321 247Z"/>
+  <path fill="#201a43" d="M279 219 321 200 363 219 321 238Z"/>
+  <path fill="#fcf3d8" stroke="#1f153c" stroke-width="8" d="M321 89V61M280 144H362V207H337V191H305V207H280Z"/>
+  <path fill="#ffb230" stroke="#1f153c" stroke-width="7" d="M265 153H285V186H265ZM357 153H377V186H357ZM311 47H331V67H311Z"/>
+  <rect x="258" y="82" width="126" height="77" rx="17" fill="#fff4dd" stroke="#201639" stroke-width="8"/>
+  <rect x="273" y="98" width="96" height="44" rx="10" fill="#201639"/>
+  <path fill="#62ffde" d="M292 110H303V132H292ZM339 110H350V132H339Z"/>
+</svg>

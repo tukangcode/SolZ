@@ -1,0 +1,17 @@
+SolZ Phase 5.1 • offline console player
+https://github.com/tukangcode/SolZ/tree/experiment/phase-5.1
+Original cartridges in examples/cartridges.py, lagoon.py, flight.py and flight.s.
+Puncak Neon in examples/neon.c and examples/ps1.py. No console BIOS included.
+
+EmulatorJS 4.2.3 • frontend, source included under retro/src • GPL-3.txt
+https://github.com/EmulatorJS/EmulatorJS/tree/v4.2.3
+Core binaries from @emulatorjs/core-fceumm, @emulatorjs/core-gambatte, @emulatorjs/core-mgba and @emulatorjs/core-pcsx_rearmed 4.2.3.
+Only the cores needed by this archive are included. See GPL-2.txt and GPL-3.txt.
+FCEUmm • https://github.com/EmulatorJS/libretro-fceumm
+Gambatte • https://github.com/EmulatorJS/gambatte-libretro
+mGBA • https://github.com/EmulatorJS/mgba • MPL-2.0.txt (GBC and GBA)
+PCSX ReARMed • https://github.com/EmulatorJS/pcsx_rearmed • GPL-2.txt
+fflate 0.8.2 • https://github.com/101arrowz/fflate • fflate-LICENSE.txt (PS1 saves)
+RetroArch • https://github.com/EmulatorJS/RetroArch
+Build scripts • https://github.com/EmulatorJS/build
+Core build dates in retro/cores/reports. Package hashes in retro_pack.py.
